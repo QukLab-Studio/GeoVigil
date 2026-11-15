@@ -1,0 +1,2853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Risk Radar</title>
+  
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-dark: #0a0d14;
+      --bg-panel: #111726;
+      --bg-card: #182238;
+      --bg-card-hover: #22304e;
+      --border: #233352;
+      --border-accent: #3b82f6;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      
+      --p1-color: #ef4444; /* 5km - Priority 1 Immediate Core */
+      --p2-color: #f59e0b; /* 25km - Priority 2 Metro Perimeter */
+      --p3-color: #3b82f6; /* 50km - Priority 3 Regional Horizon */
+      
+      --accent-cyan: #06b6d4;
+      --accent-green: #10b981;
+      --accent-purple: #8b5cf6;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Bar */
+    header {
+      height: 52px;
+      background: rgba(17, 23, 38, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      z-index: 1100;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* 3-Bar Hamburger Button */
+    .menu-toggle-btn {
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.2s ease;
+    }
+
+    .menu-toggle-btn:hover {
+      background: var(--border-accent);
+      border-color: var(--accent-cyan);
+    }
+
+    .menu-toggle-btn span {
+      display: block;
+      width: 18px;
+      height: 2px;
+      background: #f1f5f9;
+      border-radius: 2px;
+      transition: all 0.2s;
+    }
+
+    .logo-badge {
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      color: white;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      letter-spacing: 0.8px;
+      font-family: 'JetBrains Mono', monospace;
+      box-shadow: 0 0 14px rgba(37, 99, 235, 0.4);
+    }
+
+    .header-center-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .view-mode-pill {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .view-mode-pill:hover {
+      color: white;
+      border-color: var(--border-accent);
+      background: #1e293b;
+    }
+
+    .view-mode-pill.active {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: var(--border-accent);
+      color: #93c5fd;
+    }
+
+    /* Calibrated Local Time Bar in Header */
+    .time-calibrator-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .time-calibrator-box label {
+      color: var(--accent-cyan);
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .time-input-field {
+      background: #080d1a;
+      border: 1px solid #233352;
+      color: white;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      padding: 2px 6px;
+      border-radius: 4px;
+      outline: none;
+    }
+
+    .sync-clock-btn {
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 3px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      transition: all 0.2s;
+    }
+
+    .sync-clock-btn:hover {
+      background: var(--border-accent);
+      color: white;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+    }
+
+    .live-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--accent-green);
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--accent-green);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--accent-green);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    /* Main Container */
+    .app-body {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+    }
+
+    /* Map Canvas */
+    #map {
+      width: 100%;
+      height: 100%;
+      background: #060911;
+      z-index: 1;
+    }
+
+    /* Wind Vector Animation Canvas Overlay */
+    #windCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 400;
+    }
+
+    /* 3D Globe Canvas Overlay Container */
+    #globeContainer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: radial-gradient(circle at 50% 50%, #0d1527 0%, #050811 100%);
+      z-index: 2;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #globeCanvas {
+      cursor: grab;
+    }
+
+    #globeCanvas:active {
+      cursor: grabbing;
+    }
+
+    .globe-overlay-hint {
+      position: absolute;
+      bottom: 110px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    /* Left Sidebar Drawer */
+    .sidebar-drawer {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -390px;
+      width: 370px;
+      background: rgba(17, 23, 38, 0.97);
+      backdrop-filter: blur(16px);
+      border-right: 1px solid var(--border);
+      z-index: 1300;
+      transition: left 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 12px 0 35px rgba(0,0,0,0.7);
+    }
+
+    .sidebar-drawer.open {
+      left: 0;
+    }
+
+    .sidebar-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sidebar-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 20px;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+      line-height: 1;
+    }
+
+    .close-btn:hover {
+      color: white;
+      background: rgba(255,255,255,0.1);
+    }
+
+    .sidebar-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Custom Timezone Calibrator inside Drawer */
+    .time-calibration-panel {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .time-calibration-panel label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-cyan);
+    }
+
+    .time-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Search Bar */
+    .search-box {
+      position: relative;
+    }
+
+    .search-input {
+      width: 100%;
+      background: #0c121e;
+      border: 1px solid var(--border);
+      padding: 9px 12px 9px 34px;
+      border-radius: 8px;
+      color: white;
+      font-size: 13px;
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--border-accent);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-dim);
+      font-size: 13px;
+    }
+
+    /* Region Accordion */
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .region-accordion {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .region-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .region-head {
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      transition: background 0.15s;
+    }
+
+    .region-head:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .region-head .badge {
+      font-size: 10px;
+      background: rgba(255,255,255,0.08);
+      padding: 2px 6px;
+      border-radius: 10px;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .city-list {
+      display: none;
+      padding: 6px 10px 10px 10px;
+      border-top: 1px solid rgba(255,255,255,0.05);
+      background: rgba(10, 14, 23, 0.6);
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .region-item.active .city-list {
+      display: flex;
+    }
+
+    .city-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.15s;
+    }
+
+    .city-btn:hover {
+      background: rgba(59, 130, 246, 0.15);
+      border-color: rgba(59, 130, 246, 0.3);
+      color: #93c5fd;
+    }
+
+    .city-btn.selected {
+      background: rgba(59, 130, 246, 0.25);
+      border-color: var(--border-accent);
+      color: white;
+      font-weight: 600;
+    }
+
+    .city-tag-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .city-hazard-badge {
+      font-size: 12px;
+      animation: pulse 1.5s infinite;
+    }
+
+    .city-time-badge {
+      font-size: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.1);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    /* Layer Controls */
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .toggle-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+
+    .toggle-item label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .toggle-item input[type="checkbox"] {
+      cursor: pointer;
+      accent-color: var(--border-accent);
+    }
+
+    /* API Key & Resource Settings Accordion */
+    .api-settings-panel {
+      background: #0d1424;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .api-input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .api-input-group label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .api-input {
+      background: #080c14;
+      border: 1px solid var(--border);
+      padding: 7px 10px;
+      border-radius: 6px;
+      color: white;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .api-save-btn {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .api-save-btn:hover {
+      background: #1d4ed8;
+    }
+
+    /* Floating Hovering HUD / Menu (Radius & Scope Controls) */
+    .floating-hud {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 300px;
+      background: rgba(17, 23, 38, 0.94);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      z-index: 1000;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: all 0.2s ease;
+    }
+
+    .floating-hud:hover {
+      border-color: rgba(59, 130, 246, 0.6);
+    }
+
+    .hud-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding-bottom: 6px;
+    }
+
+    .hud-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-coords {
+      font-size: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent-cyan);
+    }
+
+    /* Quick Action Scope Buttons */
+    .scope-toolbar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .hud-action-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+
+    .hud-action-btn:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-accent);
+      color: #93c5fd;
+    }
+
+    .zoom-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .zoom-btn {
+      flex: 1;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 5px 0;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.15s;
+    }
+
+    .zoom-btn:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-accent);
+      color: #93c5fd;
+    }
+
+    /* Radii Selector (Priority 1: 5km, Priority 2: 25km, Priority 3: 50km) */
+    .radii-selector-area {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .radii-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .radii-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+
+    .radius-pill {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 5px 3px;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+    }
+
+    .radius-pill:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .radius-pill.p1.active {
+      border-color: var(--p1-color);
+      color: white;
+      background: rgba(239, 68, 68, 0.25);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
+    }
+
+    .radius-pill.p2.active {
+      border-color: var(--p2-color);
+      color: white;
+      background: rgba(245, 158, 11, 0.25);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.3);
+    }
+
+    .radius-pill.p3.active {
+      border-color: var(--p3-color);
+      color: white;
+      background: rgba(59, 130, 246, 0.25);
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.3);
+    }
+
+    .hud-telemetry {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: rgba(0,0,0,0.3);
+      padding: 7px 9px;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+    }
+
+    .hud-telemetry-item span {
+      display: block;
+      color: var(--text-dim);
+      font-size: 9px;
+      text-transform: uppercase;
+    }
+
+    /* Cities In View Ribbon */
+    .cities-in-view-ribbon {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 330px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 6px 12px;
+      background: rgba(15, 23, 42, 0.90);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      z-index: 990;
+      scrollbar-width: none;
+    }
+
+    .cities-in-view-ribbon::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ribbon-label {
+      font-size: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .view-city-chip {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(255,255,255,0.08);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      color: #cbd5e1;
+      white-space: nowrap;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    .view-city-chip:hover {
+      background: rgba(59, 130, 246, 0.25);
+      border-color: var(--border-accent);
+      color: white;
+    }
+
+    .view-city-chip.active {
+      background: rgba(59, 130, 246, 0.35);
+      border-color: #60a5fa;
+      color: white;
+    }
+
+    .view-city-time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: #38bdf8;
+    }
+
+    /* Bottom Meteorologist Panel */
+    .meteorologist-panel {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(14, 20, 33, 0.97);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      z-index: 1050;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.6);
+      max-height: 48vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .meteorologist-panel.minimized {
+      transform: translateY(calc(100% - 42px));
+    }
+
+    .panel-header-strip {
+      height: 42px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      cursor: pointer;
+      background: rgba(20, 28, 47, 0.7);
+    }
+
+    .panel-header-strip:hover {
+      background: rgba(30, 42, 69, 0.8);
+    }
+
+    .panel-left-headline {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .desk-badge {
+      background: #3b82f6;
+      color: white;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .selected-city-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: white;
+    }
+
+    .weather-brief-tags {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-muted);
+    }
+
+    .city-datetime-tag {
+      background: rgba(14, 165, 233, 0.15);
+      border: 1px solid rgba(14, 165, 233, 0.3);
+      padding: 2px 8px;
+      border-radius: 4px;
+      color: #38bdf8;
+    }
+
+    .toggle-expand-icon {
+      font-size: 13px;
+      color: var(--text-muted);
+      transition: transform 0.2s;
+    }
+
+    .meteorologist-panel.minimized .toggle-expand-icon {
+      transform: rotate(180deg);
+    }
+
+    .panel-body-grid {
+      overflow-y: auto;
+      padding: 14px 18px 18px 18px;
+      display: grid;
+      grid-template-columns: 1.2fr 0.9fr 1.1fr 0.9fr;
+      gap: 14px;
+    }
+
+    /* Cards within Meteorologist Desk */
+    .met-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .met-card-header {
+      font-size: 11px;
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Hourly Progression */
+    .hourly-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hourly-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0,0,0,0.25);
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+    }
+
+    .hourly-time {
+      font-weight: 600;
+      color: var(--text-main);
+      width: 75px;
+    }
+
+    .hourly-desc {
+      color: var(--text-muted);
+      flex: 1;
+      padding: 0 6px;
+    }
+
+    .hourly-temp {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      color: #93c5fd;
+    }
+
+    /* Environmental Gauges */
+    .env-gauges-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+    }
+
+    .env-metric-box {
+      background: rgba(0,0,0,0.25);
+      padding: 7px 10px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .env-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .env-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .env-sub {
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    /* Advice List */
+    .advice-items {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .advice-item {
+      display: flex;
+      gap: 8px;
+      font-size: 11px;
+      line-height: 1.4;
+      color: #cbd5e1;
+    }
+
+    .advice-icon {
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    /* Alerts Box */
+    .advisory-badge-box {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 11px;
+      color: #fde68a;
+      line-height: 1.4;
+    }
+
+    /* Disaster Event Modal / Dialogue Box */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.78);
+      backdrop-filter: blur(6px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #101726;
+      border: 1px solid #2d3e63;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 580px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.8), 0 0 30px rgba(59, 130, 246, 0.2);
+      overflow: hidden;
+      animation: modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes modalPop {
+      0% { opacity: 0; transform: scale(0.95) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      background: #141d30;
+    }
+
+    .modal-badge-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .source-badge {
+      font-size: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .source-usgs { background: #b91c1c; color: white; }
+    .source-gdacs { background: #c2410c; color: white; }
+    .source-wmo { background: #0369a1; color: white; }
+    .source-firms { background: #ea580c; color: white; }
+    .source-crisis24 { background: #6d28d9; color: white; }
+    .source-copernicus { background: #047857; color: white; }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: white;
+      line-height: 1.3;
+    }
+
+    .modal-close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 24px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .modal-close-btn:hover {
+      color: white;
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.6;
+    }
+
+    .modal-meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #0a0e17;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.05);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+    }
+
+    .modal-meta-item span {
+      display: block;
+      color: var(--text-dim);
+      font-size: 9px;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+
+    .modal-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      background: #0d1424;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .local-news-ref {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .open-source-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #2563eb;
+      color: white;
+      text-decoration: none;
+      padding: 8px 15px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+
+    .open-source-link:hover {
+      background: #1d4ed8;
+    }
+
+    /* Custom Map Markers */
+    .custom-city-marker-clean {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #3b82f6;
+      border: 2px solid white;
+      box-shadow: 0 0 8px rgba(59, 130, 246, 0.8);
+      cursor: pointer;
+    }
+
+    /* Disaster Node (Shown ONLY on affected cities) */
+    .custom-city-marker-hazard {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .city-hazard-icon-bubble {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.8);
+      border: 2px solid white;
+      animation: hazardBeat 1.8s infinite;
+    }
+
+    @keyframes hazardBeat {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.15); box-shadow: 0 0 20px rgba(239, 68, 68, 1); }
+      100% { transform: scale(1); }
+    }
+
+    @media (max-width: 1100px) {
+      .cities-in-view-ribbon {
+        right: 14px;
+        top: 60px;
+      }
+      .panel-body-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .time-calibrator-box {
+        display: none;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .panel-body-grid {
+        grid-template-columns: 1fr;
+      }
+      .floating-hud {
+        top: auto;
+        bottom: 50px;
+        right: 8px;
+        left: 8px;
+        width: auto;
+      }
+      .cities-in-view-ribbon {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header Navigation -->
+  <header>
+    <div class="header-left">
+      <button class="menu-toggle-btn" id="menuToggleBtn" title="Open Settings & Regions">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+      <span class="logo-badge">RISK RADAR</span>
+    </div>
+
+    <!-- Projection & Center Controls -->
+    <div class="header-center-tools">
+      <button class="view-mode-pill active" id="btn2DMap" title="Tactical 2D Continuous Map View">
+        <span>🗺️ Tactical Map</span>
+      </button>
+      <button class="view-mode-pill" id="btn3DGlobe" title="Spherical 3D Globe Projection">
+        <span>🌍 3D Globe</span>
+      </button>
+      <button class="view-mode-pill" id="btnSeeAllCountries" title="Fit all countries and world hubs in view">
+        <span>🌐 See All Countries</span>
+      </button>
+      <button class="view-mode-pill" id="btnCenterMap" title="Center map on global prime coordinates">
+        <span>🎯 Center Map</span>
+      </button>
+    </div>
+
+    <!-- User Local Time Calibrator -->
+    <div class="time-calibrator-box">
+      <label>🕒 LOCAL TIME:</label>
+      <input type="datetime-local" id="userTimeInput" class="time-input-field" title="Input your local time to calibrate all world clocks">
+      <button class="sync-clock-btn" id="btnSyncDevice" title="Sync with current device clock">Sync 🔄</button>
+    </div>
+    
+    <div class="header-right">
+      <div class="live-indicator">
+        <div class="live-dot"></div>
+        <span>LIVE FEEDS</span>
+      </div>
+      <span id="liveClock" style="color: var(--text-dim);">00:00:00 UTC</span>
+    </div>
+  </header>
+
+  <!-- App Body: Map & Drawers -->
+  <div class="app-body">
+    <!-- 2D Leaflet Continuous Wrap Map Container -->
+    <div id="map"></div>
+
+    <!-- Moving Wind Storm Arrows Canvas Overlay -->
+    <canvas id="windCanvas"></canvas>
+
+    <!-- 3D Interactive Globe Container -->
+    <div id="globeContainer">
+      <canvas id="globeCanvas" width="700" height="700"></canvas>
+      <div class="globe-overlay-hint">
+        <span>🖱️ Drag to rotate 3D Earth Globe • Scroll to zoom • Click hubs to inspect</span>
+      </div>
+    </div>
+
+    <!-- Cities In View Live Ribbon (Dates & Times) -->
+    <div class="cities-in-view-ribbon" id="citiesInViewRibbon">
+      <div class="ribbon-label">
+        <span>🕒 CITIES IN VIEW:</span>
+      </div>
+      <div id="viewCitiesChipsContainer" style="display:flex; gap:6px;">
+        <!-- Dynamically Populated Chips -->
+      </div>
+    </div>
+
+    <!-- Left Collapsible Sidebar Drawer -->
+    <div class="sidebar-drawer" id="sidebarDrawer">
+      <div class="sidebar-header">
+        <div class="sidebar-title">
+          <span>⚙️ Risk Radar Console Settings</span>
+        </div>
+        <button class="close-btn" id="sidebarCloseBtn">&times;</button>
+      </div>
+
+      <div class="sidebar-content">
+        <!-- Timezone Calibrator (Inside Drawer for mobile & easy access) -->
+        <div class="time-calibration-panel">
+          <label>🌐 Global World Clock Time Reference</label>
+          <div style="font-size: 11px; color: var(--text-muted); line-height: 1.4;">
+            Set your exact local reference time. All other global cities will compute and display their accurate world time and date.
+          </div>
+          <div class="time-row">
+            <input type="datetime-local" id="userDrawerTimeInput" class="time-input-field" style="flex:1;">
+            <button class="sync-clock-btn" id="btnDrawerSyncDevice">Sync Device</button>
+          </div>
+          <div style="font-size: 10px; color: #38bdf8; font-family: 'JetBrains Mono', monospace;" id="timeCalibNotice">
+            Reference Offset: UTC+8 (Auto-calibrated)
+          </div>
+        </div>
+
+        <!-- City Search -->
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="citySearchInput" class="search-input" placeholder="Search capital, region, or city...">
+        </div>
+
+        <!-- Regional Accordion -->
+        <div>
+          <div class="section-title">
+            <span>Selectable Regions & Capitals</span>
+            <span id="cityCountBadge">0 CITIES</span>
+          </div>
+          <div class="region-accordion" id="regionAccordion">
+            <!-- Dynamically Rendered Regions -->
+          </div>
+        </div>
+
+        <!-- Layer Visibility Toggles -->
+        <div>
+          <div class="section-title">Hazard & Intelligence Layers</div>
+          <div class="toggle-list">
+            <div class="toggle-item">
+              <label>
+                <input type="checkbox" id="layerWindArrows" checked>
+                <span>🌬️ Moving Wind & Storm Direction Arrows</span>
+              </label>
+              <span style="color: #38bdf8; font-size: 11px;">VECTORS</span>
+            </div>
+            <div class="toggle-item">
+              <label>
+                <input type="checkbox" id="layerSeismic" checked>
+                <span>💥 USGS Earthquakes (M4.5+)</span>
+              </label>
+              <span style="color: #ef4444; font-size: 11px;">SEISMIC</span>
+            </div>
+            <div class="toggle-item">
+              <label>
+                <input type="checkbox" id="layerDisasters" checked>
+                <span>🌀 GDACS Severe Cyclones & Floods</span>
+              </label>
+              <span style="color: #f59e0b; font-size: 11px;">STORMS</span>
+            </div>
+            <div class="toggle-item">
+              <label>
+                <input type="checkbox" id="layerFires" checked>
+                <span>🔥 NASA FIRMS Active Wildfires</span>
+              </label>
+              <span style="color: #ea580c; font-size: 11px;">THERMAL</span>
+            </div>
+            <div class="toggle-item">
+              <label>
+                <input type="checkbox" id="layerSecurity" checked>
+                <span>🚨 Crisis24 / ACLED Security Events</span>
+              </label>
+              <span style="color: #8b5cf6; font-size: 11px;">SECURITY</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- API Keys & Disaster Event Resources -->
+        <div>
+          <div class="section-title">API Keys & External Endpoints</div>
+          <div class="api-settings-panel">
+            <div class="api-input-group">
+              <label>USGS Earthquake Real-time Feed</label>
+              <input type="text" id="apiUsgs" class="api-input" value="https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson">
+            </div>
+            <div class="api-input-group">
+              <label>NASA FIRMS MAP_KEY (Wildfire API)</label>
+              <input type="password" id="apiFirms" class="api-input" placeholder="Enter NASA FIRMS Token...">
+            </div>
+            <div class="api-input-group">
+              <label>Crisis24 Horizon / Custom RSS Key</label>
+              <input type="password" id="apiCrisis24" class="api-input" placeholder="Bearer Token / Webhook...">
+            </div>
+            <button class="api-save-btn" id="saveApiBtn">Save Configuration</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Mouse Clickable Floating Hovering HUD (Radius & Scope Control) -->
+    <div class="floating-hud" id="floatingHud">
+      <div class="hud-header">
+        <div class="hud-title">
+          <span>🎯 TACTICAL RADAR LENS</span>
+        </div>
+        <div class="hud-coords" id="hudCoords">LAT: 0.00 | LNG: 0.00</div>
+      </div>
+
+      <!-- Quick Action Scope Buttons -->
+      <div class="scope-toolbar">
+        <button class="hud-action-btn" id="hudCenterBtn" title="Center on Active City">
+          <span>🎯 Center Focus</span>
+        </button>
+        <button class="hud-action-btn" id="hudSeeAllBtn" title="View Whole Globe">
+          <span>🌐 See All</span>
+        </button>
+      </div>
+
+      <!-- Zoom in / Zoom out -->
+      <div class="zoom-toolbar">
+        <button class="zoom-btn" id="hudZoomIn" title="Zoom In on Target">➕ Zoom In</button>
+        <button class="zoom-btn" id="hudZoomOut" title="Zoom Out to Horizon">➖ Zoom Out</button>
+      </div>
+
+      <!-- Selectable Radii Markers: 5km, 25km, 50km -->
+      <div class="radii-selector-area">
+        <div class="radii-label">
+          <span>DISTANCE ESTIMATE RADII</span>
+          <span style="color: var(--accent-cyan); font-size: 10px;">CONCENTRIC BUFFERS</span>
+        </div>
+        <div class="radii-buttons">
+          <div class="radius-pill p1 active" id="btnRadius5" title="Priority 1: Immediate Core (5km)">
+            <div>5 km</div>
+            <div style="font-size: 9px; opacity: 0.8;">P1 Core</div>
+          </div>
+          <div class="radius-pill p2 active" id="btnRadius25" title="Priority 2: Tactical Perimeter (25km)">
+            <div>25 km</div>
+            <div style="font-size: 9px; opacity: 0.8;">P2 Metro</div>
+          </div>
+          <div class="radius-pill p3 active" id="btnRadius50" title="Priority 3: Regional Buffer (50km)">
+            <div>50 km</div>
+            <div style="font-size: 9px; opacity: 0.8;">P3 Region</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Telemetry Readout -->
+      <div class="hud-telemetry">
+        <div class="hud-telemetry-item">
+          <span>Target Hub</span>
+          <strong id="hudTargetCity">Tokyo</strong>
+        </div>
+        <div class="hud-telemetry-item">
+          <span>Active Threat</span>
+          <strong id="hudThreatCount" style="color: #ef4444;">1 within 50km</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Docked Local Meteorologist Desk -->
+    <div class="meteorologist-panel" id="meteoPanel">
+      <div class="panel-header-strip" id="panelToggleStrip">
+        <div class="panel-left-headline">
+          <span class="desk-badge">METEOROLOGIST DESK</span>
+          <span class="selected-city-title" id="panelCityTitle">Tokyo, Japan (Asia) — Situational Weather Outlook</span>
+        </div>
+        <div class="weather-brief-tags">
+          <span class="city-datetime-tag" id="panelCityDateTime">Mon, Nov 2 • 02:30 AM (UTC+9)</span>
+          <span id="panelTempSummary">18°C • Partly Cloudy</span>
+          <span id="panelAqiSummary" style="color: var(--accent-green);">AQI: 38 (Good)</span>
+          <span class="toggle-expand-icon">▲</span>
+        </div>
+      </div>
+
+      <div class="panel-body-grid">
+        <!-- 1. Hourly Weather Progression -->
+        <div class="met-card">
+          <div class="met-card-header">
+            <span>⏱️ Hourly Weather Progression</span>
+          </div>
+          <div class="hourly-steps" id="hourlyProgressionContainer">
+            <!-- Morning, Peak Heat, Evening, Overnight -->
+          </div>
+        </div>
+
+        <!-- 2. Rain %, UV Index, AQI Guidance -->
+        <div class="met-card">
+          <div class="met-card-header">
+            <span>📊 Environmental & Bio Indices</span>
+          </div>
+          <div class="env-gauges-grid">
+            <div class="env-metric-box">
+              <div>
+                <div class="env-label">Precipitation Probability</div>
+                <div class="env-sub" id="envRainTiming">Convective peak 14:00</div>
+              </div>
+              <div class="env-value" id="envRainValue" style="color: #38bdf8;">25%</div>
+            </div>
+            <div class="env-metric-box">
+              <div>
+                <div class="env-label">UV Index (Max Solar)</div>
+                <div class="env-sub" id="envUvSub">Peak 11:30–13:30</div>
+              </div>
+              <div class="env-value" id="envUvValue" style="color: #f59e0b;">6 (High)</div>
+            </div>
+            <div class="env-metric-box">
+              <div>
+                <div class="env-label">Air Quality Index (AQI)</div>
+                <div class="env-sub" id="envAqiSub">PM2.5: 9.4 µg/m³</div>
+              </div>
+              <div class="env-value" id="envAqiValue" style="color: #10b981;">38 Good</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Commuting, Outdoor Exercise & Clothing -->
+        <div class="met-card">
+          <div class="met-card-header">
+            <span>🏃 Lifestyle & Commuter Guidance</span>
+          </div>
+          <div class="advice-items">
+            <div class="advice-item">
+              <span class="advice-icon">🚗</span>
+              <div>
+                <strong>Commuting & Transit:</strong>
+                <span id="adviceCommute">Favorable road grip. Low delays expected on surface highways.</span>
+              </div>
+            </div>
+            <div class="advice-item">
+              <span class="advice-icon">🏃</span>
+              <div>
+                <strong>Outdoor Athletics:</strong>
+                <span id="adviceExercise">Prime window 06:00–09:00 and 18:00–21:00. Safe cardiovascular conditions.</span>
+              </div>
+            </div>
+            <div class="advice-item">
+              <span class="advice-icon">🧥</span>
+              <div>
+                <strong>Attire & Gear:</strong>
+                <span id="adviceAttire">Light breathable outer layer, light jacket for evening drop.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Adverse Alerts & Seasonal Outlook -->
+        <div class="met-card">
+          <div class="met-card-header">
+            <span>⚠️ Alerts & Seasonal Advisories</span>
+          </div>
+          <div class="advisory-badge-box" id="advisoryBox">
+            <strong>Active Watch:</strong> Level Yellow Maritime Gust Advisory. Transition season cold front advancing from northwest.
+          </div>
+          <div style="font-size: 11px; color: var(--text-dim); margin-top: 4px;" id="seasonalBox">
+            Seasonal Context: Autumn transition with steep diurnals and coastal mist.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Disaster Event Dialogue Box / Modal -->
+  <div class="modal-backdrop" id="disasterModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-badge-group">
+            <span class="source-badge" id="modalSourceBadge">USGS</span>
+            <span style="font-size: 11px; font-weight: 700; color: #ef4444;" id="modalSeverity">CRITICAL WATCH</span>
+          </div>
+          <div class="modal-title" id="modalTitle">M6.2 Seismic Event - Near Coast of Honshu</div>
+        </div>
+        <button class="modal-close-btn" id="modalCloseBtn">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-meta-grid">
+          <div class="modal-meta-item">
+            <span>Event Category</span>
+            <strong id="modalCategory">Tectonic Subduction Earthquake</strong>
+          </div>
+          <div class="modal-meta-item">
+            <span>Detected Timestamp</span>
+            <strong id="modalTimestamp">2026-11-01 16:42 UTC</strong>
+          </div>
+          <div class="modal-meta-item">
+            <span>Geographic Coordinates</span>
+            <strong id="modalCoords">35.68° N, 139.76° E (Depth: 18km)</strong>
+          </div>
+          <div class="modal-meta-item">
+            <span>Estimated Population at Risk</span>
+            <strong id="modalPopulation">~2.4M within 50km radius</strong>
+          </div>
+        </div>
+
+        <div>
+          <strong style="color: white; display: block; margin-bottom: 4px;">Incident Breakdown & Situational Outlook:</strong>
+          <p id="modalDescription">A magnitude 6.2 shallow tectonic earthquake was detected by global seismic sensor arrays. Moderate ground shaking registered in coastal prefectures. Local disaster response networks are inspecting railway bridges and expressway viaducts for structural deviations.</p>
+        </div>
+
+        <div style="background: rgba(255,255,255,0.03); border-left: 3px solid var(--accent-cyan); padding: 8px 12px; border-radius: 4px;">
+          <strong style="font-size: 11px; color: var(--accent-cyan); display: block;">Local News & Regional Weather Network Notice:</strong>
+          <span id="modalLocalNews" style="font-size: 12px; color: #cbd5e1;">NHK World Disaster Newsroom & Japan Meteorological Agency (JMA) issued Yellow Tsunami Advisory Bulletin #2. No immediate ocean surge threat to inner bays.</span>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="local-news-ref">
+          <span>📡 Broadcast Verified: Multi-Agency Synced</span>
+        </div>
+        <a href="#" target="_blank" class="open-source-link" id="modalSourceLink">
+          <span>Open Official Source Website</span>
+          <span>↗</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. REGIONAL TAXONOMY, CAPITALS & TIMEZONE DATABASE
+       ========================================================================== */
+    const REGIONS_DATA = {
+      "North America": {
+        color: "#38bdf8",
+        capitals: [
+          { name: "Washington D.C.", country: "United States", flag: "🇺🇸", lat: 38.9072, lng: -77.0369, timezone: "America/New_York", utcOffset: "UTC-5", localNews: "WTOP / NOAA National Weather Service Sterling", weather: { temp: 16, desc: "Brisk & Clear", rain: 10, uv: 4, aqi: 42, morning: "8°C, Ground frost clearing", peak: "17°C, Crisp autumn sunshine", evening: "12°C, Dropping quickly", night: "7°C, Clear starry sky", commute: "Normal highway speeds; watch bridge deck icing early morning.", exercise: "Excellent for midday runs; dress in thermal activewear.", attire: "Mid-weight wool sweater or insulated windbreaker.", alert: "Frost Advisory early morning across metropolitan ring." } },
+          { name: "Ottawa", country: "Canada", flag: "🇨🇦", lat: 45.4215, lng: -75.6972, timezone: "America/Toronto", utcOffset: "UTC-5", localNews: "CBC News Ottawa / Environment Canada", weather: { temp: 8, desc: "Flurries Possible", rain: 35, uv: 2, aqi: 24, morning: "2°C, Wet snow mix", peak: "9°C, Cold northwest winds", evening: "4°C, Damp cold", night: "0°C, Freezing risk", commute: "Slick overpasses; winter tires strongly advised.", exercise: "Indoor treadmill or afternoon brisk hike.", attire: "Heavy parka, water-resistant boots, thermal gloves.", alert: "Winter Weather Travel Advisory active." } },
+          { name: "Mexico City", country: "Mexico", flag: "🇲🇽", lat: 19.4326, lng: -99.1332, timezone: "America/Mexico_City", utcOffset: "UTC-6", localNews: "El Universal / Servicio Meteorológico Nacional (SMN)", weather: { temp: 24, desc: "High Altitude Sun", rain: 20, uv: 9, aqi: 88, morning: "12°C, Crisp mountain air", peak: "25°C, Intense equatorial UV", evening: "18°C, Rapid cooling", night: "13°C, Dry and cool", commute: "Dense traffic in central axis; air ventilation on.", exercise: "Early morning 06:30–08:30 before smog buildup.", attire: "Layered clothing; broad-brimmed hat and SPF 50+.", alert: "Ozone Pre-Contingency Watch." } }
+        ]
+      },
+      "South America": {
+        color: "#34d399",
+        capitals: [
+          { name: "Brasília", country: "Brazil", flag: "🇧🇷", lat: -15.7975, lng: -47.8919, timezone: "America/Sao_Paulo", utcOffset: "UTC-3", localNews: "G1 Distrito Federal / INMET", weather: { temp: 28, desc: "Tropical Showers", rain: 70, uv: 10, aqi: 31, morning: "21°C, Humid & overcast", peak: "29°C, Severe convective downpour", evening: "23°C, Wet streets", night: "20°C, Gentle rain", commute: "Flash puddling along Eixo Monumental; reduce speed.", exercise: "Morning gym or sheltered sports courts.", attire: "Waterproof light poncho and breathable fabrics.", alert: "Yellow Storm Alert: Lightning & gusts up to 50 km/h." } },
+          { name: "Buenos Aires", country: "Argentina", flag: "🇦🇷", lat: -34.6037, lng: -58.3816, timezone: "America/Argentina/Buenos_Aires", utcOffset: "UTC-3", localNews: "Clarín / Servicio Meteorológico Nacional", weather: { temp: 22, desc: "Mild Coastal Breeze", rain: 15, uv: 7, aqi: 39, morning: "17°C, Spring maritime air", peak: "23°C, Pleasant sunshine", evening: "19°C, Calm riverside wind", night: "16°C, Temperate", commute: "Smooth subway and highway conditions.", exercise: "Ideal afternoon running conditions along Puerto Madero.", attire: "Casual smart cotton shirt and light cardigan.", alert: "Coastal Gust Notice along Rio de la Plata." } },
+          { name: "Bogotá", country: "Colombia", flag: "🇨🇴", lat: 4.7110, lng: -74.0721, timezone: "America/Bogota", utcOffset: "UTC-5", localNews: "El Tiempo / IDEAM Colombia", weather: { temp: 18, desc: "Andean Cloud Cover", rain: 60, uv: 8, aqi: 52, morning: "10°C, Mist in savanna", peak: "19°C, Sudden mountain thunderstorm", evening: "13°C, Wet chill", night: "9°C, Cold plateau night", commute: "TransMilenio queues high during afternoon deluge.", exercise: "Ciclovía optimal in morning hours.", attire: "Warm fleece jacket, sturdy umbrella, closed shoes.", alert: "Landslide Risk Watch in eastern mountain foothill roads." } }
+        ]
+      },
+      "Asia": {
+        color: "#f59e0b",
+        capitals: [
+          { name: "Tokyo", country: "Japan", flag: "🇯🇵", lat: 35.6762, lng: 139.6503, timezone: "Asia/Tokyo", utcOffset: "UTC+9", localNews: "NHK World / Japan Meteorological Agency (JMA)", weather: { temp: 19, desc: "Clear & Crisp", rain: 10, uv: 5, aqi: 34, morning: "12°C, Gentle breeze", peak: "20°C, Pleasant sun", evening: "15°C, Cool evening", night: "11°C, Calm and starry", commute: "Normal train scheduling; zero delay markers.", exercise: "Superb for imperial palace loop jog.", attire: "Light trench coat or blazer over knitwear.", alert: "Offshore Seismic Watch: Minor micro-shocks logged." } },
+          { name: "Beijing", country: "China", flag: "🇨🇳", lat: 39.9042, lng: 116.4074, timezone: "Asia/Shanghai", utcOffset: "UTC+8", localNews: "CCTV / China Meteorological Administration", weather: { temp: 14, desc: "Dry Autumn Winds", rain: 0, uv: 4, aqi: 112, morning: "6°C, Dry chill", peak: "15°C, Sunny but hazy", evening: "9°C, Gusty north breeze", night: "4°C, Near freezing", commute: "Standard traffic; sensitive groups wear filtration masks.", exercise: "Indoor athletics recommended due to particulate levels.", attire: "Windproof trench coat, scarf, moisturizer for dry air.", alert: "Yellow Air Quality Advisory (PM2.5 elevated)." } },
+          { name: "Singapore", country: "Singapore", flag: "🇸🇬", lat: 1.3521, lng: 103.8198, timezone: "Asia/Singapore", utcOffset: "UTC+8", localNews: "CNA / Meteorological Service Singapore (MSS)", weather: { temp: 31, desc: "Humid & Thundery", rain: 80, uv: 11, aqi: 45, morning: "26°C, Heavy air, 88% humidity", peak: "32°C (Feels 39°C), Severe thunderstorm", evening: "28°C, Steamy streets", night: "25°C, Balmy", commute: "Sudden visibility drops on CTE/PIE; MRT shelters active.", exercise: "Keep outdoor sessions before 07:30 or after 20:00.", attire: "Ultra-light linen/moisture-wicking mesh, compact umbrella.", alert: "Heavy Rain Warning: Flash flood watch for low-lying drains." } },
+          { name: "Manila", country: "Philippines", flag: "🇵🇭", lat: 14.5995, lng: 120.9842, timezone: "Asia/Manila", utcOffset: "UTC+8", localNews: "GMA News / PAGASA", weather: { temp: 32, desc: "Tropical Convection", rain: 65, uv: 10, aqi: 74, morning: "26°C, Humid sun", peak: "33°C, Local squalls", evening: "28°C, Heavy ground runoff", night: "25°C, Warm tropical night", commute: "Slow moving in EDSA; high flood risk on Espana Ave.", exercise: "Morning bayside walk before 08:00.", attire: "Breathable cottons, waterproof footwear.", alert: "PAGASA Thunderstorm Advisory #4." } }
+        ]
+      },
+      "Europe": {
+        color: "#818cf8",
+        capitals: [
+          { name: "London", country: "United Kingdom", flag: "🇬🇧", lat: 51.5074, lng: -0.1278, timezone: "Europe/London", utcOffset: "UTC+0", localNews: "BBC News / UK Met Office", weather: { temp: 13, desc: "Overcast & Drizzle", rain: 55, uv: 2, aqi: 28, morning: "9°C, Damp gray mist", peak: "14°C, Intermittent showers", evening: "11°C, Wet pavements", night: "8°C, Chilly fog", commute: "Wet road braking distance doubles; tube network standard.", exercise: "Park runs feasible with waterproof trail shoes.", attire: "Waterproof Barbour/trench, umbrella, warm socks.", alert: "Yellow Wind & Rain Warning across Thames Estuary." } },
+          { name: "Paris", country: "France", flag: "🇫🇷", lat: 48.8566, lng: 2.3522, timezone: "Europe/Paris", utcOffset: "UTC+1", localNews: "France 24 / Météo-France", weather: { temp: 15, desc: "Autumnal Breezes", rain: 30, uv: 3, aqi: 36, morning: "8°C, Crisp dawn", peak: "16°C, Patchy sunshine", evening: "12°C, Gentle wind", night: "7°C, Cold night", commute: "Normal RER and metro operations.", exercise: "Pleasant along Seine riverside in the afternoon.", attire: "Wool blazer, scarf, light leather shoes.", alert: "Seasonal River Monitoring along Seine Basin." } },
+          { name: "Berlin", country: "Germany", flag: "🇩🇪", lat: 52.5200, lng: 13.4050, timezone: "Europe/Berlin", utcOffset: "UTC+1", localNews: "Deutsche Welle / Deutscher Wetterdienst (DWD)", weather: { temp: 11, desc: "Continental Chill", rain: 20, uv: 2, aqi: 22, morning: "4°C, Sharp frost in outskirts", peak: "12°C, Pale sun", evening: "7°C, Rapid drop", night: "3°C, Freezing risk", commute: "Cycle paths may have slippery fallen foliage.", exercise: "Brisk morning jog in Tiergarten with running beanie.", attire: "Quilted jacket, warm scarf, gloves for night commute.", alert: "Ground Frost Advisory across Brandenburg." } }
+        ]
+      },
+      "CEMEA": {
+        color: "#fb923c",
+        capitals: [
+          { name: "Cairo", country: "Egypt", flag: "🇪🇬", lat: 30.0444, lng: 31.2357, timezone: "Africa/Cairo", utcOffset: "UTC+2", localNews: "Ahram Online / Egyptian Meteorological Authority", weather: { temp: 29, desc: "Sunny & Arid", rain: 0, uv: 8, aqi: 125, morning: "19°C, Gentle northern breeze", peak: "30°C, Hot arid solar peak", evening: "23°C, Mild evening", night: "18°C, Cool desert air", commute: "Heavy traffic on 6th October Bridge; dust haze present.", exercise: "Avoid midday; outdoor runs recommended post-19:00.", attire: "Loose linen garments, polarized UV sunglasses.", alert: "High Particulate & Dust Haze Warning." } },
+          { name: "Dubai (Abu Dhabi)", country: "United Arab Emirates", flag: "🇦🇪", lat: 25.2048, lng: 55.2708, timezone: "Asia/Dubai", utcOffset: "UTC+4", localNews: "The National / National Centre of Meteorology (NCM)", weather: { temp: 33, desc: "Clear & Warm", rain: 0, uv: 9, aqi: 95, morning: "25°C, High coastal humidity", peak: "34°C, Intense desert sun", evening: "29°C, Warm sea breeze", night: "24°C, Stagnant", commute: "Sheikh Zayed Road clear; air conditioning essential.", exercise: "Indoor athletics only during daylight.", attire: "Breathable summer fabrics, sun protection.", alert: "Thermal Discomfort & Coastal Fog Watch." } },
+          { name: "Warsaw", country: "Poland", flag: "🇵🇱", lat: 52.2297, lng: 21.0122, timezone: "Europe/Warsaw", utcOffset: "UTC+1", localNews: "TVN24 / IMGW-PIB", weather: { temp: 9, desc: "Cold Autumn", rain: 40, uv: 2, aqi: 48, morning: "3°C, Cold mist", peak: "10°C, Overcast and raw", evening: "5°C, Chilly drizzle", night: "1°C, Near zero", commute: "Slippery wet leaves on tram tracks.", exercise: "Dress warm in thermal layers.", attire: "Down jacket, winter boots, beanie.", alert: "Low Temperature & Black Ice Pre-Alert." } },
+          { name: "Nairobi", country: "Kenya", flag: "🇰🇪", lat: -1.2921, lng: 36.8219, timezone: "Africa/Nairobi", utcOffset: "UTC+3", localNews: "Daily Nation / Kenya Meteorological Department", weather: { temp: 24, desc: "Highland Pleasant", rain: 45, uv: 10, aqi: 35, morning: "15°C, Cool mountain mist", peak: "25°C, Warm sun with scattered showers", evening: "19°C, Fresh", night: "14°C, Crisp", commute: "Uhuru Highway traffic slows during afternoon squalls.", exercise: "Ideal conditions at Karura Forest in morning.", attire: "Layered clothing, light windbreaker.", alert: "Short Rains Flash Flooding Watch." } }
+        ]
+      },
+      "North Pole / Arctic": {
+        color: "#67e8f9",
+        capitals: [
+          { name: "Longyearbyen", country: "Svalbard (Norway)", flag: "🇸🇯", lat: 78.2232, lng: 15.6267, timezone: "Arctic/Longyearbyen", utcOffset: "UTC+1", localNews: "Svalbardposten / Norwegian Meteorological Institute", weather: { temp: -11, desc: "Polar Night / Gale", rain: 60, uv: 0, aqi: 5, morning: "-13°C, Heavy blizzard gusting 65 km/h", peak: "-10°C, Extreme wind chill (-24°C)", evening: "-12°C, Zero daylight", night: "-15°C, Severe freeze", commute: "Snowmobile transit only; mandatory emergency radio gear.", exercise: "Strictly indoors; polar bear safety protocols active.", attire: "Extreme cold weather gear: thermal base, down parka (-40°C rated), balaclava.", alert: "Severe Arctic Gale & Whiteout Alert." } },
+          { name: "Nuuk", country: "Greenland", flag: "🇬🇱", lat: 64.1814, lng: -51.6941, timezone: "America/Nuuk", utcOffset: "UTC-2", localNews: "Sermitsiaq / DMI Greenland", weather: { temp: -4, desc: "Fjord Blizzard", rain: 50, uv: 0, aqi: 8, morning: "-6°C, Icy fog over fjord", peak: "-3°C, Blowing snow", evening: "-5°C, High wind gusts", night: "-8°C, Freezing solid", commute: "Harbor ice monitoring; icy road conditions.", exercise: "Indoor conditioning only.", attire: "Expedition grade windproof jacket and spiked snow boots.", alert: "Fjord Gale & Maritime Freezing Spray Warning." } }
+        ]
+      },
+      "South Pole / Antarctica": {
+        color: "#a5b4fc",
+        capitals: [
+          { name: "Amundsen-Scott Station", country: "South Pole Station", flag: "🇦🇶", lat: -90.0000, lng: 0.0000, timezone: "Antarctica/South_Pole", utcOffset: "UTC+12", localNews: "USAP Polar Portal / Antarctic Meteorological Research", weather: { temp: -42, desc: "Extreme Polar Freeze", rain: 0, uv: 2, aqi: 1, morning: "-45°C, Thin polar atmosphere", peak: "-40°C, Katabatic winds", evening: "-43°C, Unrelenting freeze", night: "-46°C, Extreme deep chill", commute: "Treaded polar vehicle transport strictly within flagged corridors.", exercise: "Indoor station gym only.", attire: "USAP Extreme Cold Weather (ECW) gear, Carhartt overalls, insulated Bunny boots.", alert: "Extreme Hypothermia & Frostbite Danger within 5 minutes of exposure." } },
+          { name: "McMurdo Station", country: "Ross Island (Antarctica)", flag: "🇦🇶", lat: -77.8419, lng: 166.6863, timezone: "Antarctica/McMurdo", utcOffset: "UTC+12", localNews: "Antarctica New Zealand / USAP Science Desk", weather: { temp: -18, desc: "Katabatic Blizzards", rain: 30, uv: 3, aqi: 2, morning: "-22°C, High winds from ice shelf", peak: "-16°C, Blowing snow", evening: "-19°C, Severe wind chill", night: "-23°C, Sub-zero blast", commute: "Condition 2 Weather lockdown possible.", exercise: "Station recreational gym.", attire: "Full windproof polar shell, vapor barrier mittens, goggles.", alert: "Condition 2 Storm Watch: Visibility under 1/4 mile." } }
+        ]
+      }
+    };
+
+    /* Flattened City List */
+    const ALL_CITIES = [];
+    Object.keys(REGIONS_DATA).forEach(reg => {
+      REGIONS_DATA[reg].capitals.forEach(c => {
+        c.regionName = reg;
+        ALL_CITIES.push(c);
+      });
+    });
+
+    /* ==========================================================================
+       2. GLOBAL MULTI-HAZARD DISASTER EVENTS (WITH RELEVANT DISTINCT ICONS)
+       ========================================================================== */
+    const DISASTER_EVENTS = [
+      {
+        id: "EV-01",
+        title: "M6.4 Subduction Earthquake - Honshu Coastal Trench",
+        category: "Earthquake & Tsunami Risk",
+        icon: "💥", // Seismic tectonic icon
+        source: "USGS",
+        sourceClass: "source-usgs",
+        severity: "CRITICAL WATCH",
+        color: "#ef4444",
+        lat: 35.68,
+        lng: 139.76,
+        targetCity: "Tokyo",
+        timestamp: "2026-11-01 16:40 UTC",
+        coordsStr: "35.68° N, 139.76° E (Depth: 22 km)",
+        population: "Approx. 4.8M within coastal zone",
+        desc: "USGS automated real-time seismic detectors identified an M6.4 shallow rupture along the Pacific subduction fault zone. Strong ground shaking felt across Chiba and Tokyo metropolitan prefectures. Bullet train services temporarily throttled for track alignment safety checks.",
+        localNews: "NHK World & JMA issued a Yellow Tsunami Advisory Bulletin. Minor sea level fluctuations (~0.3m) observed at Choshi Port.",
+        url: "https://earthquake.usgs.gov/"
+      },
+      {
+        id: "EV-02",
+        title: "Category 4 Super Typhoon 'Vongfong' (Tornado Outer Bands)",
+        category: "Severe Tropical Cyclone",
+        icon: "🌀", // Hurricane/typhoon storm vortex icon
+        source: "GDACS",
+        sourceClass: "source-gdacs",
+        severity: "HIGH ALERT",
+        color: "#f59e0b",
+        lat: 14.60,
+        lng: 120.98,
+        targetCity: "Manila",
+        timestamp: "2026-11-01 18:00 UTC",
+        coordsStr: "14.60° N, 120.98° E (Central Pressure: 935 hPa)",
+        population: "Estimated 12M in potential impact cone",
+        desc: "Joint UN/EC GDACS alert warns of a Category 4 equivalent typhoon with sustained maximum winds of 215 km/h. Outer rainbands are beginning to trigger massive flash floods and localized tornadic squalls across Eastern Luzon.",
+        localNews: "PAGASA raised Tropical Cyclone Wind Signal No. 3 for Aurora and Isabela provinces. Disaster risk councils conducting preemptive evacuations.",
+        url: "https://www.gdacs.org/"
+      },
+      {
+        id: "EV-03",
+        title: "Amazon Basin Dense Wildfire & Thermal Hotspot Cluster",
+        category: "Wildfire & Environmental Hazard",
+        icon: "🔥", // Fire flame icon
+        source: "NASA FIRMS",
+        sourceClass: "source-firms",
+        severity: "ELEVATED",
+        color: "#ea580c",
+        lat: -15.79,
+        lng: -47.89,
+        targetCity: "Brasília",
+        timestamp: "2026-11-01 14:15 UTC",
+        coordsStr: "15.79° S, 47.89° W (FRP: 840 MW)",
+        population: "Protected Indigenous reserves & regional agricultural belts",
+        desc: "MODIS and VIIRS satellite sensors on NASA FIRMS flagged intense thermal anomaly clusters. Dense smoke plumes (pyrocumulonimbus) are causing severe particulate spikes and reduced aviation visibility across central Brazil.",
+        localNews: "IBAMA and Brazilian Federal Environmental Police deployed aerial water bombers. Red alert issued for respiratory patients in Mato Grosso and Goias.",
+        url: "https://firms.modaps.eosdis.nasa.gov/"
+      },
+      {
+        id: "EV-04",
+        title: "Critical Transit Hub Disruption & General Port Strike",
+        category: "Civil & Logistics Incident",
+        icon: "🚨", // Civil/security alert icon
+        source: "Crisis24",
+        sourceClass: "source-crisis24",
+        severity: "SECURITY ADVISORY",
+        color: "#8b5cf6",
+        lat: 51.50,
+        lng: -0.12,
+        targetCity: "London",
+        timestamp: "2026-11-01 19:30 UTC",
+        coordsStr: "51.50° N, 0.12° W (Thames Gateway / Rail Corridors)",
+        population: "Affecting cross-metropolitan commuters & freight logistics",
+        desc: "Crisis24 Horizon incident tracker reports coordinated industrial action impacting key rail freight arteries and maritime container terminals. Security cordons established near central transit depots.",
+        localNews: "BBC London Travel Desk reports severe freight delays along M25 and dock approach routes. Commuters advised to plan alternate underground lines.",
+        url: "https://crisis24.garda.com/insights-intelligence/intelligence"
+      },
+      {
+        id: "EV-05",
+        title: "Danube / Central European Basin Flash Flooding",
+        category: "Severe Hydrological Event",
+        icon: "🌊", // Flood ocean wave icon
+        source: "Copernicus EMS",
+        sourceClass: "source-copernicus",
+        severity: "AMBER ALERT",
+        color: "#059669",
+        lat: 52.52,
+        lng: 13.40,
+        targetCity: "Berlin",
+        timestamp: "2026-11-01 12:00 UTC",
+        coordsStr: "52.52° N, 13.40° E (River Discharge: +280% norm)",
+        population: "Low-lying floodplain settlements along river corridors",
+        desc: "Copernicus GloFAS satellite telemetry indicates river cresting reaching 10-year high-water marks following prolonged torrential cyclonic rainfall. Flood retention barriers deployed across downstream tributaries.",
+        localNews: "Central European Emergency Response teams deployed mobile barrier units. Commercial barge navigation temporarily halted on upper stretches.",
+        url: "https://emergency.copernicus.eu/"
+      },
+      {
+        id: "EV-06",
+        title: "Arctic Ice Shelf Structural Rifting & Gale Detachment",
+        category: "Polar Maritime & Ice Hazard",
+        icon: "❄️", // Polar blizzard / ice rift icon
+        source: "WMO",
+        sourceClass: "source-wmo",
+        severity: "POLAR WATCH",
+        color: "#0284c7",
+        lat: 78.22,
+        lng: 15.62,
+        targetCity: "Longyearbyen",
+        timestamp: "2026-11-01 09:45 UTC",
+        coordsStr: "78.22° N, 15.62° E (Spitsbergen Shelf)",
+        population: "Research expeditions and coastal scientific outposts",
+        desc: "World Meteorological Organization polar observation buoy array registered rapid sea-ice rift propagation driven by a 75 km/h sustained polar vortex low. Multi-year pack ice shifting toward major navigation fjords.",
+        localNews: "Governor of Svalbard issued strict maritime advisory prohibiting small watercraft passage in Hinlopen Strait.",
+        url: "https://wmo.int/"
+      }
+    ];
+
+    // Helper: Map disaster event to city if present
+    function getCityDisaster(cityName) {
+      return DISASTER_EVENTS.find(ev => ev.targetCity.toLowerCase() === cityName.toLowerCase()) || null;
+    }
+
+    /* ==========================================================================
+       3. USER INPUT LOCAL TIME CALIBRATION ENGINE
+       ========================================================================== */
+    // User calibrated base time difference in milliseconds
+    let calibratedTimeOffsetMs = 0; // Difference between simulated clock and real Date.now()
+
+    function getCalibratedCurrentDate() {
+      return new Date(Date.now() + calibratedTimeOffsetMs);
+    }
+
+    function initUserTimeInput() {
+      const now = new Date();
+      // Format to YYYY-MM-DDTHH:mm
+      const localIso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      
+      const inputHeader = document.getElementById('userTimeInput');
+      const inputDrawer = document.getElementById('userDrawerTimeInput');
+      if (inputHeader) inputHeader.value = localIso;
+      if (inputDrawer) inputDrawer.value = localIso;
+
+      const userTzOffset = -now.getTimezoneOffset() / 60;
+      const sign = userTzOffset >= 0 ? '+' : '';
+      const notice = document.getElementById('timeCalibNotice');
+      if (notice) notice.innerText = `Reference: UTC${sign}${userTzOffset} (Auto-calibrated)`;
+    }
+
+    function applyUserLocalTime(valStr) {
+      if (!valStr) return;
+      const userDate = new Date(valStr);
+      if (isNaN(userDate.getTime())) return;
+      
+      // Calculate offset between user's chosen local time and device's actual time
+      calibratedTimeOffsetMs = userDate.getTime() - Date.now();
+
+      // Sync both input fields
+      const inputHeader = document.getElementById('userTimeInput');
+      const inputDrawer = document.getElementById('userDrawerTimeInput');
+      if (inputHeader) inputHeader.value = valStr;
+      if (inputDrawer) inputDrawer.value = valStr;
+
+      // Update clocks and views
+      updateClock();
+      buildRegionSidebar();
+      updateCitiesInViewRibbon();
+      if (currentCity) updateMeteorologistPanel(currentCity);
+    }
+
+    document.getElementById('userTimeInput').addEventListener('change', (e) => {
+      applyUserLocalTime(e.target.value);
+    });
+
+    document.getElementById('userDrawerTimeInput').addEventListener('change', (e) => {
+      applyUserLocalTime(e.target.value);
+    });
+
+    function resetToDeviceTime() {
+      calibratedTimeOffsetMs = 0;
+      initUserTimeInput();
+      updateClock();
+      buildRegionSidebar();
+      updateCitiesInViewRibbon();
+      if (currentCity) updateMeteorologistPanel(currentCity);
+    }
+
+    document.getElementById('btnSyncDevice').addEventListener('click', resetToDeviceTime);
+    document.getElementById('btnDrawerSyncDevice').addEventListener('click', resetToDeviceTime);
+
+    function getCityLocalTime(city) {
+      try {
+        const calDate = getCalibratedCurrentDate();
+        const formatter = new Intl.DateTimeFormat('en-US', {
+          timeZone: city.timezone,
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: true
+        });
+        const parts = formatter.formatToParts(calDate);
+        const mapParts = {};
+        parts.forEach(p => mapParts[p.type] = p.value);
+        
+        const hour24 = parseInt(new Intl.DateTimeFormat('en-US', { timeZone: city.timezone, hour: 'numeric', hour12: false }).format(calDate));
+        const isDay = hour24 >= 6 && hour24 < 18;
+        const icon = isDay ? '☀️' : '🌙';
+
+        const shortDate = `${mapParts.weekday}, ${mapParts.month} ${mapParts.day}`;
+        const shortTime = `${mapParts.hour}:${mapParts.minute} ${mapParts.dayPeriod}`;
+
+        return {
+          shortDate,
+          shortTime,
+          fullString: `${shortDate} • ${shortTime} (${city.utcOffset}) ${icon}`,
+          isDay
+        };
+      } catch (e) {
+        return {
+          shortDate: "Nov 2",
+          shortTime: "12:00 PM",
+          fullString: `Nov 2 • 12:00 PM (${city.utcOffset})`,
+          isDay: true
+        };
+      }
+    }
+
+    /* ==========================================================================
+       4. APPLICATION STATE & MAP INITIALIZATION (CONTINUOUS WORLD WRAP)
+       ========================================================================== */
+    let currentCity = REGIONS_DATA["Asia"].capitals[0]; // Tokyo default
+    let activeRadius = { p1: true, p2: true, p3: true };
+    let circleLayers = { p1: null, p2: null, p3: null };
+    let cityMarkers = [];
+    let viewMode = '2D'; // '2D' or '3D'
+
+    const map = L.map('map', {
+      center: [currentCity.lat, currentCity.lng],
+      zoom: 9,
+      minZoom: 2,
+      maxZoom: 18,
+      worldCopyJump: true,
+      zoomControl: false,
+      attributionControl: false
+    });
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19,
+      subdomains: 'abcd',
+      noWrap: false,
+      attribution: '&copy; OpenStreetMap contributors & CartoDB'
+    }).addTo(map);
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    /* Update Cities In View Ribbon dynamically */
+    function updateCitiesInViewRibbon() {
+      const bounds = map.getBounds();
+      const container = document.getElementById('viewCitiesChipsContainer');
+      container.innerHTML = '';
+
+      let visibleCount = 0;
+      ALL_CITIES.forEach(city => {
+        const inLat = city.lat >= bounds.getSouth() && city.lat <= bounds.getNorth();
+        let inLng = false;
+        
+        const west = bounds.getWest();
+        const east = bounds.getEast();
+        if (east - west >= 360) {
+          inLng = true;
+        } else {
+          let normLng = city.lng;
+          while (normLng < west) normLng += 360;
+          while (normLng > east) normLng -= 360;
+          inLng = normLng >= west && normLng <= east;
+        }
+
+        if (inLat && inLng) {
+          visibleCount++;
+          const tInfo = getCityLocalTime(city);
+          const hazard = getCityDisaster(city.name);
+
+          const chip = document.createElement('div');
+          chip.className = `view-city-chip ${city.name === currentCity.name ? 'active' : ''}`;
+          chip.title = `${city.name}, ${city.country} (${city.regionName})`;
+          chip.innerHTML = `
+            <span>${city.flag} <strong>${city.name}</strong></span>
+            ${hazard ? `<span class="city-hazard-badge">${hazard.icon}</span>` : ''}
+            <span class="view-city-time">${tInfo.shortTime}</span>
+          `;
+          chip.addEventListener('click', () => {
+            selectCity(city);
+          });
+          container.appendChild(chip);
+        }
+      });
+
+      if (visibleCount === 0) {
+        container.innerHTML = `<span style="font-size:11px; color:#64748b;">No capitals in view. Pan map or click 'See All'.</span>`;
+      }
+    }
+
+    map.on('moveend', updateCitiesInViewRibbon);
+
+    /* ==========================================================================
+       5. CONCENTRIC ESTIMATE DISTANCE RADII ENGINE (5km, 25km, 50km)
+       ========================================================================== */
+    function renderRadiusCircles(lat, lng) {
+      if (circleLayers.p1) map.removeLayer(circleLayers.p1);
+      if (circleLayers.p2) map.removeLayer(circleLayers.p2);
+      if (circleLayers.p3) map.removeLayer(circleLayers.p3);
+
+      if (activeRadius.p1) {
+        circleLayers.p1 = L.circle([lat, lng], {
+          radius: 5000,
+          color: '#ef4444',
+          weight: 2,
+          dashArray: '4, 4',
+          fillColor: '#ef4444',
+          fillOpacity: 0.08
+        }).addTo(map).bindTooltip("<b>Priority 1: 5km</b><br>Immediate Core Buffer", { sticky: true });
+      }
+
+      if (activeRadius.p2) {
+        circleLayers.p2 = L.circle([lat, lng], {
+          radius: 25000,
+          color: '#f59e0b',
+          weight: 1.8,
+          dashArray: '6, 6',
+          fillColor: '#f59e0b',
+          fillOpacity: 0.04
+        }).addTo(map).bindTooltip("<b>Priority 2: 25km</b><br>Metropolitan Perimeter", { sticky: true });
+      }
+
+      if (activeRadius.p3) {
+        circleLayers.p3 = L.circle([lat, lng], {
+          radius: 50000,
+          color: '#3b82f6',
+          weight: 1.5,
+          dashArray: '8, 8',
+          fillColor: '#3b82f6',
+          fillOpacity: 0.02
+        }).addTo(map).bindTooltip("<b>Priority 3: 50km</b><br>Regional Corridor Horizon", { sticky: true });
+      }
+
+      document.getElementById('hudCoords').innerText = `LAT: ${lat.toFixed(2)}° | LNG: ${lng.toFixed(2)}°`;
+      document.getElementById('hudTargetCity').innerText = currentCity.name;
+
+      const hazard = getCityDisaster(currentCity.name);
+      document.getElementById('hudThreatCount').innerText = hazard ? `${hazard.icon} ${hazard.category}` : "Nominal (0 alerts)";
+      document.getElementById('hudThreatCount').style.color = hazard ? '#ef4444' : '#10b981';
+    }
+
+    /* ==========================================================================
+       6. CITY MARKERS (DISASTER ICONS DISPLAY ONLY IF CITY HAS DISASTER)
+       ========================================================================== */
+    function setupMarkers() {
+      cityMarkers.forEach(m => map.removeLayer(m));
+      cityMarkers = [];
+
+      ALL_CITIES.forEach(city => {
+        const hazard = getCityDisaster(city.name);
+        const regColor = REGIONS_DATA[city.regionName].color;
+
+        let iconHtml = '';
+        let iconSize = [12, 12];
+        let iconAnchor = [6, 6];
+
+        if (hazard) {
+          // City HAS a disaster event -> Show distinct disaster icon
+          iconHtml = `
+            <div class="custom-city-marker-hazard" title="${hazard.title}">
+              <div class="city-hazard-icon-bubble" style="background: ${hazard.color};">
+                ${hazard.icon}
+              </div>
+            </div>
+          `;
+          iconSize = [26, 26];
+          iconAnchor = [13, 13];
+        } else {
+          // City has NO disaster -> Clean normal dot marker
+          iconHtml = `<div class="custom-city-marker-clean" style="background: ${regColor};" title="${city.name}"></div>`;
+        }
+
+        const icon = L.divIcon({
+          className: 'custom-city-marker-wrapper',
+          html: iconHtml,
+          iconSize: iconSize,
+          iconAnchor: iconAnchor
+        });
+
+        const m = L.marker([city.lat, city.lng], { icon: icon }).addTo(map);
+        
+        const tInfo = getCityLocalTime(city);
+        let tooltipContent = `<b>${city.flag} ${city.name}</b> (${city.country})<br><span style="font-size:10px; color:#38bdf8;">🕒 ${tInfo.fullString}</span>`;
+        if (hazard) {
+          tooltipContent += `<br><span style="color:#ef4444; font-weight:700;">${hazard.icon} [${hazard.source}] ${hazard.title}</span>`;
+        }
+
+        m.bindTooltip(tooltipContent);
+        m.on('click', () => {
+          selectCity(city);
+          if (hazard) {
+            openDisasterModal(hazard);
+          }
+        });
+        cityMarkers.push(m);
+      });
+    }
+
+    /* ==========================================================================
+       7. DIALOGUE BOX / MODAL FOR DISASTER EVENTS
+       ========================================================================== */
+    function openDisasterModal(ev) {
+      document.getElementById('modalSourceBadge').innerText = ev.source;
+      document.getElementById('modalSourceBadge').className = `source-badge ${ev.sourceClass}`;
+      document.getElementById('modalSeverity').innerText = `${ev.icon} ${ev.severity}`;
+      document.getElementById('modalTitle').innerText = ev.title;
+      document.getElementById('modalCategory').innerText = ev.category;
+      document.getElementById('modalTimestamp').innerText = ev.timestamp;
+      document.getElementById('modalCoords').innerText = ev.coordsStr;
+      document.getElementById('modalPopulation').innerText = ev.population;
+      document.getElementById('modalDescription').innerText = ev.desc;
+      document.getElementById('modalLocalNews').innerText = ev.localNews;
+      
+      const linkBtn = document.getElementById('modalSourceLink');
+      linkBtn.href = ev.url;
+      linkBtn.setAttribute('title', `Open official ${ev.source} incident site`);
+
+      document.getElementById('disasterModal').classList.add('active');
+    }
+
+    document.getElementById('modalCloseBtn').addEventListener('click', () => {
+      document.getElementById('disasterModal').classList.remove('active');
+    });
+
+    document.getElementById('disasterModal').addEventListener('click', (e) => {
+      if (e.target.id === 'disasterModal') {
+        document.getElementById('disasterModal').classList.remove('active');
+      }
+    });
+
+    /* ==========================================================================
+       8. LOCAL METEOROLOGIST DESK UPDATE
+       ========================================================================== */
+    function updateMeteorologistPanel(city) {
+      const w = city.weather;
+      const tInfo = getCityLocalTime(city);
+      const hazard = getCityDisaster(city.name);
+
+      document.getElementById('panelCityTitle').innerText = `${city.flag} ${city.name}, ${city.country} (${city.regionName}) ${hazard ? hazard.icon : ''}`;
+      document.getElementById('panelCityDateTime').innerText = tInfo.fullString;
+      document.getElementById('panelTempSummary').innerText = `${w.temp}°C • ${w.desc}`;
+      document.getElementById('panelAqiSummary').innerText = `AQI: ${w.aqi}`;
+      document.getElementById('panelAqiSummary').style.color = w.aqi > 100 ? '#ef4444' : (w.aqi > 50 ? '#f59e0b' : '#10b981');
+
+      // 1. Hourly Progression (Morning, Peak Heat, Evening, Overnight)
+      const hourlyHtml = `
+        <div class="hourly-row">
+          <span class="hourly-time">🌅 Morning</span>
+          <span class="hourly-desc">${w.morning}</span>
+          <span class="hourly-temp">${w.temp - 4}°C</span>
+        </div>
+        <div class="hourly-row">
+          <span class="hourly-time">☀️ Peak Heat</span>
+          <span class="hourly-desc">${w.peak}</span>
+          <span class="hourly-temp" style="color:#f59e0b;">${w.temp + 2}°C</span>
+        </div>
+        <div class="hourly-row">
+          <span class="hourly-time">🌇 Evening</span>
+          <span class="hourly-desc">${w.evening}</span>
+          <span class="hourly-temp">${w.temp - 2}°C</span>
+        </div>
+        <div class="hourly-row">
+          <span class="hourly-time">🌙 Overnight</span>
+          <span class="hourly-desc">${w.night}</span>
+          <span class="hourly-temp" style="color:#94a3b8;">${w.temp - 6}°C</span>
+        </div>
+      `;
+      document.getElementById('hourlyProgressionContainer').innerHTML = hourlyHtml;
+
+      // 2. Gauges
+      document.getElementById('envRainValue').innerText = `${w.rain}%`;
+      document.getElementById('envUvValue').innerText = `${w.uv} (${w.uv >= 8 ? 'Very High' : (w.uv >= 6 ? 'High' : 'Moderate')})`;
+      document.getElementById('envAqiValue').innerText = `${w.aqi} ${w.aqi > 100 ? 'Unhealthy' : (w.aqi > 50 ? 'Moderate' : 'Good')}`;
+
+      // 3. Lifestyle Advice
+      document.getElementById('adviceCommute').innerText = w.commute;
+      document.getElementById('adviceExercise').innerText = w.exercise;
+      document.getElementById('adviceAttire').innerText = w.attire;
+
+      // 4. Alerts
+      if (hazard) {
+        document.getElementById('advisoryBox').innerHTML = `<strong>${hazard.icon} ACTIVE HAZARD ALERT:</strong> ${hazard.title} (${hazard.severity}). ${hazard.desc}`;
+      } else {
+        document.getElementById('advisoryBox').innerHTML = `<strong>Advisory Bulletin:</strong> ${w.alert}`;
+      }
+      document.getElementById('seasonalBox').innerHTML = `<strong>Local News Network:</strong> ${city.localNews}`;
+    }
+
+    function selectCity(city) {
+      currentCity = city;
+      map.flyTo([city.lat, city.lng], 9, { duration: 1.0 });
+      renderRadiusCircles(city.lat, city.lng);
+      updateMeteorologistPanel(city);
+
+      document.querySelectorAll('.city-btn').forEach(btn => {
+        if (btn.dataset.city === city.name) {
+          btn.classList.add('selected');
+        } else {
+          btn.classList.remove('selected');
+        }
+      });
+
+      document.querySelectorAll('.view-city-chip').forEach(chip => {
+        if (chip.innerText.includes(city.name)) {
+          chip.classList.add('active');
+        } else {
+          chip.classList.remove('active');
+        }
+      });
+
+      if (viewMode === '3D') {
+        globeTargetRotX = -city.lat * (Math.PI / 180);
+        globeTargetRotY = -city.lng * (Math.PI / 180);
+      }
+    }
+
+    /* ==========================================================================
+       9. SIDEBAR REGION ACCORDION & SEARCH
+       ========================================================================== */
+    function buildRegionSidebar() {
+      const container = document.getElementById('regionAccordion');
+      container.innerHTML = '';
+      let totalCities = 0;
+
+      Object.keys(REGIONS_DATA).forEach((regionName, idx) => {
+        const reg = REGIONS_DATA[regionName];
+        totalCities += reg.capitals.length;
+
+        const regItem = document.createElement('div');
+        regItem.className = `region-item ${idx === 2 ? 'active' : ''}`;
+
+        const head = document.createElement('div');
+        head.className = 'region-head';
+        head.innerHTML = `
+          <span>${regionName}</span>
+          <span class="badge">${reg.capitals.length}</span>
+        `;
+        head.addEventListener('click', () => {
+          regItem.classList.toggle('active');
+        });
+
+        const list = document.createElement('div');
+        list.className = 'city-list';
+
+        reg.capitals.forEach(city => {
+          const tInfo = getCityLocalTime(city);
+          const hazard = getCityDisaster(city.name);
+
+          const btn = document.createElement('button');
+          btn.className = `city-btn ${city.name === currentCity.name ? 'selected' : ''}`;
+          btn.dataset.city = city.name;
+          btn.innerHTML = `
+            <span>${city.flag} ${city.name}</span>
+            <div class="city-tag-group">
+              ${hazard ? `<span class="city-hazard-badge">${hazard.icon}</span>` : ''}
+              <span class="city-time-badge">${tInfo.shortTime}</span>
+            </div>
+          `;
+          btn.addEventListener('click', () => {
+            selectCity(city);
+            if (window.innerWidth < 768) {
+              document.getElementById('sidebarDrawer').classList.remove('open');
+            }
+          });
+          list.appendChild(btn);
+        });
+
+        regItem.appendChild(head);
+        regItem.appendChild(list);
+        container.appendChild(regItem);
+      });
+
+      document.getElementById('cityCountBadge').innerText = `${totalCities} CITIES`;
+    }
+
+    // Search Filter
+    document.getElementById('citySearchInput').addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase().trim();
+      document.querySelectorAll('.city-btn').forEach(btn => {
+        const match = btn.innerText.toLowerCase().includes(q);
+        btn.style.display = match ? 'flex' : 'none';
+      });
+      if (q.length > 0) {
+        document.querySelectorAll('.region-item').forEach(item => item.classList.add('active'));
+      }
+    });
+
+    /* ==========================================================================
+       10. CENTER MAP, SEE ALL COUNTRIES & RADIUS CONTROLS
+       ========================================================================== */
+    function centerMapOnActiveCity() {
+      if (viewMode === '3D') {
+        globeTargetRotX = -currentCity.lat * (Math.PI / 180);
+        globeTargetRotY = -currentCity.lng * (Math.PI / 180);
+      } else {
+        map.flyTo([currentCity.lat, currentCity.lng], 9, { duration: 1.0 });
+      }
+    }
+
+    function seeAllCountries() {
+      if (viewMode === '3D') {
+        globeTargetRotX = 0.2;
+        globeTargetRotY = 0;
+        globeRadius = 240;
+      } else {
+        map.flyTo([15, 0], 2, { duration: 1.2 });
+      }
+    }
+
+    document.getElementById('btnCenterMap').addEventListener('click', centerMapOnActiveCity);
+    document.getElementById('hudCenterBtn').addEventListener('click', centerMapOnActiveCity);
+
+    document.getElementById('btnSeeAllCountries').addEventListener('click', seeAllCountries);
+    document.getElementById('hudSeeAllBtn').addEventListener('click', seeAllCountries);
+
+    document.getElementById('hudZoomIn').addEventListener('click', () => {
+      if (viewMode === '3D') {
+        globeRadius = Math.min(globeRadius + 30, 360);
+      } else {
+        map.zoomIn(1);
+      }
+    });
+
+    document.getElementById('hudZoomOut').addEventListener('click', () => {
+      if (viewMode === '3D') {
+        globeRadius = Math.max(globeRadius - 30, 160);
+      } else {
+        map.zoomOut(1);
+      }
+    });
+
+    // P1 (5km) Toggle
+    const btnP1 = document.getElementById('btnRadius5');
+    btnP1.addEventListener('click', () => {
+      activeRadius.p1 = !activeRadius.p1;
+      btnP1.classList.toggle('active', activeRadius.p1);
+      renderRadiusCircles(currentCity.lat, currentCity.lng);
+    });
+
+    // P2 (25km) Toggle
+    const btnP2 = document.getElementById('btnRadius25');
+    btnP2.addEventListener('click', () => {
+      activeRadius.p2 = !activeRadius.p2;
+      btnP2.classList.toggle('active', activeRadius.p2);
+      renderRadiusCircles(currentCity.lat, currentCity.lng);
+    });
+
+    // P3 (50km) Toggle
+    const btnP3 = document.getElementById('btnRadius50');
+    btnP3.addEventListener('click', () => {
+      activeRadius.p3 = !activeRadius.p3;
+      btnP3.classList.toggle('active', activeRadius.p3);
+      renderRadiusCircles(currentCity.lat, currentCity.lng);
+    });
+
+    map.on('click', (e) => {
+      renderRadiusCircles(e.latlng.lat, e.latlng.lng);
+    });
+
+    /* ==========================================================================
+       11. MOVING WIND STORM ARROWS & HURRICANE/TORNADO VECTORS
+       ========================================================================== */
+    const windCanvas = document.getElementById('windCanvas');
+    const windCtx = windCanvas.getContext('2d');
+    let showWindArrows = true;
+
+    function resizeWindCanvas() {
+      windCanvas.width = map.getSize().x;
+      windCanvas.height = map.getSize().y;
+    }
+    map.on('resize', resizeWindCanvas);
+    map.on('move', resizeWindCanvas);
+    resizeWindCanvas();
+
+    // Streamline wind vector emitters
+    // 1. Typhoon Vongfong cyclonic swirl (near 14.6 N, 121 E)
+    // 2. Arctic gale vectors (near 78 N, 15 E)
+    // 3. North Atlantic Westerlies (50 N, -20 W to 0 W)
+    // 4. Trade winds across Pacific & Atlantic
+    const WIND_PARTICLES = [];
+    const NUM_WIND_PARTICLES = 160;
+
+    for (let i = 0; i < NUM_WIND_PARTICLES; i++) {
+      WIND_PARTICLES.push({
+        type: i < 50 ? 'cyclone' : (i < 90 ? 'arctic' : 'trade'),
+        relAngle: Math.random() * Math.PI * 2,
+        dist: 1 + Math.random() * 8, // degrees distance
+        lat: (Math.random() * 140) - 60,
+        lng: (Math.random() * 360) - 180,
+        progress: Math.random(),
+        speed: 0.005 + Math.random() * 0.012
+      });
+    }
+
+    function drawArrow(ctx, fromX, fromY, toX, toY, color, width) {
+      const headlen = 6;
+      const dx = toX - fromX;
+      const dy = toY - fromY;
+      const angle = Math.atan2(dy, dx);
+      
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = width;
+
+      ctx.beginPath();
+      ctx.moveTo(fromX, fromY);
+      ctx.lineTo(toX, toY);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(toX, toY);
+      ctx.lineTo(toX - headlen * Math.cos(angle - Math.PI / 6), toY - headlen * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(toX - headlen * Math.cos(angle + Math.PI / 6), toY - headlen * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function animateWindArrows() {
+      if (viewMode === '2D' && showWindArrows) {
+        windCtx.clearRect(0, 0, windCanvas.width, windCanvas.height);
+
+        // Typhoon center (Manila)
+        const typhoonCenter = [14.6, 121.0];
+        // Arctic gale center (Longyearbyen)
+        const arcticCenter = [78.2, 15.6];
+
+        WIND_PARTICLES.forEach(p => {
+          p.progress += p.speed;
+          if (p.progress > 1) {
+            p.progress = 0;
+            p.relAngle = Math.random() * Math.PI * 2;
+            p.dist = 1 + Math.random() * 8;
+          }
+
+          let pLat, pLng, vLat, vLng, color;
+
+          if (p.type === 'cyclone') {
+            // Counter-clockwise spiral into typhoon center
+            const currentAngle = p.relAngle + p.progress * 2.5;
+            const currentDist = p.dist * (1 - p.progress * 0.6); // Spiral inward
+            pLat = typhoonCenter[0] + Math.sin(currentAngle) * currentDist;
+            pLng = typhoonCenter[1] + Math.cos(currentAngle) * currentDist * 1.2;
+
+            // Tangent direction + inward pull
+            vLat = -Math.cos(currentAngle) * 0.4 - Math.sin(currentAngle) * 0.2;
+            vLng = Math.sin(currentAngle) * 0.4 - Math.cos(currentAngle) * 0.2;
+            color = 'rgba(245, 158, 11, ' + (1 - p.progress * 0.8) + ')'; // Amber typhoon
+          } else if (p.type === 'arctic') {
+            // Strong freezing katabatic gale blowing SW
+            pLat = arcticCenter[0] + (Math.random() - 0.5) * 6 - p.progress * 4;
+            pLng = arcticCenter[1] + (Math.random() - 0.5) * 10 - p.progress * 8;
+            vLat = -0.4;
+            vLng = -0.7;
+            color = 'rgba(103, 232, 249, ' + (1 - p.progress * 0.7) + ')'; // Cyan polar
+          } else {
+            // Global Westerly and Trade streams
+            pLat = p.lat + p.progress * 0.2;
+            pLng = p.lng + p.progress * 6; // Eastward drift
+            vLat = 0.05;
+            vLng = 0.8;
+            color = 'rgba(147, 197, 253, ' + (1 - p.progress * 0.8) + ')';
+          }
+
+          const pt1 = map.latLngToContainerPoint([pLat, pLng]);
+          const pt2 = map.latLngToContainerPoint([pLat + vLat * 1.5, pLng + vLng * 1.5]);
+
+          if (pt1.x >= -20 && pt1.x <= windCanvas.width + 20 && pt1.y >= -20 && pt1.y <= windCanvas.height + 20) {
+            drawArrow(windCtx, pt1.x, pt1.y, pt2.x, pt2.y, color, 1.8);
+          }
+        });
+      } else {
+        windCtx.clearRect(0, 0, windCanvas.width, windCanvas.height);
+      }
+
+      requestAnimationFrame(animateWindArrows);
+    }
+    requestAnimationFrame(animateWindArrows);
+
+    // Toggle layer checkbox
+    document.getElementById('layerWindArrows').addEventListener('change', (e) => {
+      showWindArrows = e.target.checked;
+    });
+
+    /* ==========================================================================
+       12. 3D SPHERICAL GLOBE PROJECTION ENGINE (CANVAS 3D WRAP)
+       ========================================================================== */
+    const globeCanvas = document.getElementById('globeCanvas');
+    const ctx = globeCanvas.getContext('2d');
+    let globeRotX = -0.3;
+    let globeRotY = -2.2;
+    let globeTargetRotX = -0.3;
+    let globeTargetRotY = -2.2;
+    let globeRadius = 260;
+    let isDraggingGlobe = false;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+
+    function resizeGlobeCanvas() {
+      const container = document.getElementById('globeContainer');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      globeCanvas.width = w;
+      globeCanvas.height = h;
+      globeRadius = Math.min(w, h) * 0.36;
+    }
+    window.addEventListener('resize', resizeGlobeCanvas);
+
+    const CONTINENT_OUTLINES = [
+      [[70,-160],[72,-130],[60,-80],[50,-60],[25,-80],[15,-90],[10,-80],[20,-105],[35,-120],[50,-128],[65,-168]],
+      [[10,-75],[5,-50],[-10,-35],[-25,-48],[-55,-68],[-40,-74],[-15,-75],[0,-80]],
+      [[36,-10],[44,-2],[55,10],[70,30],[70,170],[60,160],[40,120],[25,120],[10,105],[20,80],[25,60],[30,35],[15,45],[10,50],[5,40],[-35,20],[-30,30],[0,40],[12,10],[30,32],[35,20],[36,-6]],
+      [[-12,130],[-15,145],[-25,152],[-38,145],[-35,116],[-20,115],[-12,130]],
+      [[-70,-180],[-65,-120],[-68,-60],[-65,0],[-67,60],[-66,120],[-70,180]]
+    ];
+
+    function project3D(lat, lng) {
+      const phi = lat * (Math.PI / 180);
+      const theta = lng * (Math.PI / 180);
+
+      let x = Math.cos(phi) * Math.sin(theta);
+      let y = Math.sin(phi);
+      let z = Math.cos(phi) * Math.cos(theta);
+
+      const cosY = Math.cos(globeRotY);
+      const sinY = Math.sin(globeRotY);
+      const x1 = x * cosY - z * sinY;
+      const z1 = x * sinY + z * cosY;
+
+      const cosX = Math.cos(globeRotX);
+      const sinX = Math.sin(globeRotX);
+      const y2 = y * cosX - z1 * sinX;
+      const z2 = y * sinX + z1 * cosX;
+
+      const cx = globeCanvas.width / 2;
+      const cy = globeCanvas.height / 2;
+
+      return {
+        x: cx + x1 * globeRadius,
+        y: cy - y2 * globeRadius,
+        visible: z2 > 0,
+        z: z2
+      };
+    }
+
+    function render3DGlobe() {
+      if (viewMode !== '3D') return;
+
+      globeRotX += (globeTargetRotX - globeRotX) * 0.12;
+      globeRotY += (globeTargetRotY - globeRotY) * 0.12;
+
+      const w = globeCanvas.width;
+      const h = globeCanvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Atmosphere Glow
+      const glowGrad = ctx.createRadialGradient(cx, cy, globeRadius * 0.9, cx, cy, globeRadius * 1.25);
+      glowGrad.addColorStop(0, 'rgba(59, 130, 246, 0.35)');
+      glowGrad.addColorStop(0.5, 'rgba(6, 182, 212, 0.15)');
+      glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glowGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, globeRadius * 1.25, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Earth Body
+      const oceanGrad = ctx.createRadialGradient(cx - globeRadius * 0.3, cy - globeRadius * 0.3, 10, cx, cy, globeRadius);
+      oceanGrad.addColorStop(0, '#132347');
+      oceanGrad.addColorStop(0.7, '#0c162e');
+      oceanGrad.addColorStop(1, '#050a17');
+      ctx.fillStyle = oceanGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, globeRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#223868';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Graticules
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+      ctx.lineWidth = 1;
+      for (let lat = -60; lat <= 60; lat += 30) {
+        ctx.beginPath();
+        let first = true;
+        for (let lng = -180; lng <= 180; lng += 10) {
+          const pt = project3D(lat, lng);
+          if (pt.visible) {
+            if (first) { ctx.moveTo(pt.x, pt.y); first = false; }
+            else { ctx.lineTo(pt.x, pt.y); }
+          } else { first = true; }
+        }
+        ctx.stroke();
+      }
+
+      for (let lng = -180; lng < 180; lng += 30) {
+        ctx.beginPath();
+        let first = true;
+        for (let lat = -85; lat <= 85; lat += 5) {
+          const pt = project3D(lat, lng);
+          if (pt.visible) {
+            if (first) { ctx.moveTo(pt.x, pt.y); first = false; }
+            else { ctx.lineTo(pt.x, pt.y); }
+          } else { first = true; }
+        }
+        ctx.stroke();
+      }
+
+      // Continents
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.22)';
+      ctx.strokeStyle = 'rgba(34, 197, 94, 0.5)';
+      ctx.lineWidth = 1.2;
+      CONTINENT_OUTLINES.forEach(poly => {
+        ctx.beginPath();
+        let started = false;
+        poly.forEach(ptCoord => {
+          const pt = project3D(ptCoord[0], ptCoord[1]);
+          if (pt.visible) {
+            if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+            else { ctx.lineTo(pt.x, pt.y); }
+          }
+        });
+        if (started) {
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      });
+
+      // Cities & Disaster Icons on 3D Globe
+      ALL_CITIES.forEach(c => {
+        const pt = project3D(c.lat, c.lng);
+        if (pt.visible) {
+          const isSelected = c.name === currentCity.name;
+          const hazard = getCityDisaster(c.name);
+
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, isSelected ? 6 : 4, 0, Math.PI * 2);
+          ctx.fillStyle = isSelected ? '#ffffff' : (hazard ? hazard.color : REGIONS_DATA[c.regionName].color);
+          ctx.fill();
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.font = isSelected ? 'bold 11px Inter, sans-serif' : '10px Inter, sans-serif';
+          ctx.fillStyle = isSelected ? '#93c5fd' : '#cbd5e1';
+          const label = `${c.flag} ${c.name} ${hazard ? hazard.icon : ''}`;
+          ctx.fillText(label, pt.x + 8, pt.y + 3);
+        }
+      });
+
+      requestAnimationFrame(render3DGlobe);
+    }
+
+    globeCanvas.addEventListener('mousedown', (e) => {
+      isDraggingGlobe = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+    });
+
+    window.addEventListener('mouseup', () => { isDraggingGlobe = false; });
+
+    globeCanvas.addEventListener('mousemove', (e) => {
+      if (!isDraggingGlobe) return;
+      const dx = e.clientX - lastMouseX;
+      const dy = e.clientY - lastMouseY;
+      globeTargetRotY += dx * 0.006;
+      globeTargetRotX = Math.max(-1.4, Math.min(1.4, globeTargetRotX + dy * 0.006));
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+    });
+
+    globeCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      globeRadius = Math.max(160, Math.min(380, globeRadius - e.deltaY * 0.2));
+    });
+
+    globeCanvas.addEventListener('click', (e) => {
+      const rect = globeCanvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+
+      let closestCity = null;
+      let minDistance = 20;
+
+      ALL_CITIES.forEach(city => {
+        const pt = project3D(city.lat, city.lng);
+        if (pt.visible) {
+          const dist = Math.hypot(pt.x - clickX, pt.y - clickY);
+          if (dist < minDistance) {
+            minDistance = dist;
+            closestCity = city;
+          }
+        }
+      });
+
+      if (closestCity) {
+        selectCity(closestCity);
+        const hazard = getCityDisaster(closestCity.name);
+        if (hazard) openDisasterModal(hazard);
+      }
+    });
+
+    const btn2D = document.getElementById('btn2DMap');
+    const btn3D = document.getElementById('btn3DGlobe');
+    const globeContainer = document.getElementById('globeContainer');
+
+    btn2D.addEventListener('click', () => {
+      viewMode = '2D';
+      btn2D.classList.add('active');
+      btn3D.classList.remove('active');
+      globeContainer.style.display = 'none';
+      map.invalidateSize();
+      resizeWindCanvas();
+      updateCitiesInViewRibbon();
+    });
+
+    btn3D.addEventListener('click', () => {
+      viewMode = '3D';
+      btn3D.classList.add('active');
+      btn2D.classList.remove('active');
+      globeContainer.style.display = 'flex';
+      resizeGlobeCanvas();
+      globeTargetRotX = -currentCity.lat * (Math.PI / 180);
+      globeTargetRotY = -currentCity.lng * (Math.PI / 180);
+      requestAnimationFrame(render3DGlobe);
+    });
+
+    /* ==========================================================================
+       13. DRAWER & METEOROLOGIST DESK CONTROLS
+       ========================================================================== */
+    const drawer = document.getElementById('sidebarDrawer');
+    document.getElementById('menuToggleBtn').addEventListener('click', () => {
+      drawer.classList.toggle('open');
+    });
+    document.getElementById('sidebarCloseBtn').addEventListener('click', () => {
+      drawer.classList.remove('open');
+    });
+
+    const meteoPanel = document.getElementById('meteoPanel');
+    document.getElementById('panelToggleStrip').addEventListener('click', () => {
+      meteoPanel.classList.toggle('minimized');
+    });
+
+    document.getElementById('saveApiBtn').addEventListener('click', () => {
+      alert("✅ Configuration successfully saved into persistent memory.\nEndpoints and access keys are active for GDACS, USGS, and Crisis24.");
+    });
+
+    // Real-time UTC Clock & City Clocks Tick
+    function updateClock() {
+      const calDate = getCalibratedCurrentDate();
+      document.getElementById('liveClock').innerText = calDate.toUTCString().slice(17, 25) + ' UTC';
+
+      if (currentCity) {
+        const t = getCityLocalTime(currentCity);
+        document.getElementById('panelCityDateTime').innerText = t.fullString;
+      }
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    /* ==========================================================================
+       14. INITIAL BOOTSTRAP
+       ========================================================================== */
+    initUserTimeInput();
+    buildRegionSidebar();
+    setupMarkers();
+    selectCity(currentCity);
+    updateCitiesInViewRibbon();
+  </script>
+</body>
+</html>

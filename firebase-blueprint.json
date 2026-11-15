@@ -1,0 +1,83 @@
+{
+  "entities": {
+    "UserAccountabilityRecord": {
+      "title": "UserAccountabilityRecord",
+      "description": "Authenticated user identity and explicit legal disclaimer acknowledgment record stored for user accountability.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the signed-in user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address matching the user's authenticated token.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name or verified email handle.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "providerId": {
+          "type": "string",
+          "description": "Authentication provider identifier (e.g. google.com or password).",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "disclaimerVersion": {
+          "type": "string",
+          "description": "Version tag of the legal disclaimer acknowledged by the user.",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9._\\-]+$"
+        },
+        "acknowledged": {
+          "type": "boolean",
+          "description": "Explicit affirmative confirmation that the user accepts sole accountability."
+        },
+        "acknowledgedStatement": {
+          "type": "string",
+          "description": "Accountability summary text accepted by the user.",
+          "minLength": 10,
+          "maxLength": 320
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded at initial disclaimer acknowledgment."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded on the most recent acknowledgment confirmation."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "providerId",
+        "disclaimerVersion",
+        "acknowledged",
+        "acknowledgedStatement",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccountabilityRecord"
+      },
+      "description": "Private PII-isolated user accountability document stored at /users/{userId}/private/accountability."
+    }
+  }
+}

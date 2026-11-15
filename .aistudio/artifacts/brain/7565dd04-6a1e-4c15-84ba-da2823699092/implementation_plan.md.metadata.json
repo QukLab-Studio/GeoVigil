@@ -1,0 +1,6 @@
+{
+  "summary":  "Implementation plan to refactor Risk Radar launch flow, optional Google Sign-In, local v2026.1 acknowledgment persistence, Firebase deleteUser & Firestore deletion with updated security rules, and Data Sources links for Apple App Store and Google Play compliance.",
+  "updatedAt":  "2026-11-15T04:12:47.946082622Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}
