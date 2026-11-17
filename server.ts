@@ -8,7 +8,7 @@ import type {
   GeocodeResult,
   HazardsApiResponse,
   WeatherTelemetry,
-} from './src/types/radar.ts';
+} from './src/types/GeoVigil.ts';
 import {
   buildConfigStatusUniversal,
   loadEonetEventDetailUniversal,

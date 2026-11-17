@@ -4,7 +4,7 @@ import type {
   GeocodeResult,
   HazardsApiResponse,
   WeatherTelemetry,
-} from '../types/radar';
+} from '../types/GeoVigil';
 import {
   type NetworkLocateResult,
   buildConfigStatusUniversal,

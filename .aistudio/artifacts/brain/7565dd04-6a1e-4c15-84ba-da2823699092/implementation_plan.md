@@ -26,7 +26,7 @@ This refactor brings GeoVigil's onboarding, authentication, and data-deletion li
 
 - **Key User Flows**:
   1. **Guest Launch & Local Acknowledgment**:
-     - On first visit, the **Accountability & Quick-Reference Gate** appears over the dimmed map. Checking the acknowledgment checkbox enables the primary **Acknowledge & Enter Radar** button immediately—no Google Sign-In required.
+     - On first visit, the **Accountability & Quick-Reference Gate** appears over the dimmed map. Checking the acknowledgment checkbox enables the primary **Acknowledge & Enter GeoVigil** button immediately—no Google Sign-In required.
      - Confirming writes `{ acknowledged: true, version: "v2026.1", timestamp }` to `localStorage` and unlocks the map immediately (proceeding straight to the one-time location prompt when applicable).
      - On subsequent visits/reloads, the stored `v2026.1` acknowledgment is detected automatically and skips the launch gate.
   2. **Optional Google Sign-In (Top Bar & About Modal)**:
@@ -58,7 +58,7 @@ This refactor brings GeoVigil's onboarding, authentication, and data-deletion li
   - *Why*: Calling `deleteUser()` first revokes the Firebase ID token immediately, which would make any subsequent Firestore `deleteDoc()` fail with `PERMISSION_DENIED` and leave orphaned user data behind.
   - *Alternatives Considered*: Calling `deleteUser()` alone and leaving orphaned Firestore documents (rejected because Google Play Data Safety & Apple Guideline 5.1.1(v) explicitly require deleting associated user data alongside the account).
 - **Decision 3: Single Clear Liability Gate + Optional Auth Section**
-  - *Chosen Approach*: Refactor the launch gate into a neutral **Accountability & Usage Disclaimer** screen with immediate **Acknowledge & Enter Radar** access, while placing optional **Sign in with Google** inside the top-bar account trigger and **About & Legal Disclaimer** modal.
+  - *Chosen Approach*: Refactor the launch gate into a neutral **Accountability & Usage Disclaimer** screen with immediate **Acknowledge & Enter GeoVigil** access, while placing optional **Sign in with Google** inside the top-bar account trigger and **About & Legal Disclaimer** modal.
   - *Why*: Directly satisfies Apple App Store Guideline 5.1.1 (apps must not force account registration/sign-in when core features do not require an account).
 
 ---
@@ -74,7 +74,7 @@ This refactor brings GeoVigil's onboarding, authentication, and data-deletion li
                 │ Not Acknowledged (or exited)              │ v2026.1 Valid
                 ▼                                           ▼
 ┌───────────────────────────────┐             ┌─────────────────────────────┐
-│  Launch Accountability Gate   │             │    Main Radar Workspace     │
+│  Launch Accountability Gate   │             │    Main GeoVigil Workspace     │
 │ • Quick-Reference Terms       │             │ • Top Bar Account Button    │
 │ • Checkbox -> localStorage    │             │   (Guest or Verified Email) │
 │   { acknowledged, v2026.1,ts} │             │ • Direct Map & Telemetry    │

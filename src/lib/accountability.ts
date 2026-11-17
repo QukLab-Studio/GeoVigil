@@ -168,7 +168,7 @@ export async function saveUserAccountabilityRecord(
     throw new Error('Please verify your email address before accepting the disclaimer.');
   }
 
-  const fallbackName = email.split('@')[0] || 'Radar User';
+  const fallbackName = email.split('@')[0] || 'GeoVigil User';
   const displayName = (user.displayName?.trim() || fallbackName).slice(0, 120);
   const providerId = (user.providerData?.[0]?.providerId?.trim() || 'google.com').slice(0, 64);
 

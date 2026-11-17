@@ -10,7 +10,7 @@ import type {
   HazardsApiResponse,
   HourlyWindow,
   WeatherTelemetry,
-} from '../types/radar';
+} from '../types/GeoVigil';
 
 export interface FeedEnvKeys {
   isServer?: boolean;

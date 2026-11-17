@@ -1,7 +1,7 @@
 import { Activity, Crosshair, ExternalLink, Loader2, MapPin, Radio, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchEonetEventDetail } from '../lib/telemetryClient';
-import type { EonetEventDetail, HazardEvent } from '../types/radar';
+import type { EonetEventDetail, HazardEvent } from '../types/GeoVigil';
 
 interface DisasterModalProps {
   hazard: HazardEvent | null;

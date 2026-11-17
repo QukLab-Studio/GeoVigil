@@ -19,7 +19,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FeedSourceStatus, ThemeMode, ViewMode } from '../types/radar';
+import type { FeedSourceStatus, ThemeMode, ViewMode } from '../types/GeoVigil';
 
 interface HeaderBarProps {
   sidebarOpen: boolean;
@@ -172,7 +172,7 @@ export default function HeaderBar({
           className="font-mono-tabular font-extrabold text-[11px] sm:text-xs leading-[1.05] tracking-wide text-white bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 px-2.5 py-1 rounded-md shadow-sm flex flex-col items-center justify-center shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400"
         >
           <span>Risk</span>
-          <span>Radar</span>
+          <span>GeoVigil</span>
         </button>
       </div>
 

@@ -24,7 +24,7 @@ import type {
   UserLocation,
   ViewMode,
   WeatherTelemetry,
-} from '../types/radar';
+} from '../types/GeoVigil';
 import {
   ALL_CITIES,
   clampMercatorLat,
@@ -45,7 +45,7 @@ export interface MapActionCommand {
   zoom?: number;
 }
 
-interface RadarMapProps {
+interface GeoVigilMapProps {
   currentCity: CityHub | null;
   probeCoords: { lat: number; lng: number; label: string } | null;
   userLocation?: UserLocation | null;
@@ -448,7 +448,7 @@ function hexToRgba(hex: string, alpha = 195): [number, number, number, number] {
   return [r, g, b, alpha];
 }
 
-export default function RadarMap(props: RadarMapProps) {
+export default function GeoVigilMap(props: GeoVigilMapProps) {
   const [webglAvailable] = useState<boolean>(() => isWebGLSupported());
   const [workerFailed, setWorkerFailed] = useState(false);
 
@@ -459,7 +459,7 @@ export default function RadarMap(props: RadarMapProps) {
   return <MapLibreDeckViewport {...props} onWorkerFailure={() => setWorkerFailed(true)} />;
 }
 
-interface MapLibreDeckViewportProps extends RadarMapProps {
+interface MapLibreDeckViewportProps extends GeoVigilMapProps {
   onWorkerFailure: () => void;
 }
 
@@ -678,16 +678,16 @@ function MapLibreDeckViewport({
         map.setProjection({ type: targetProj });
       }
 
-      if (!map.getSource('radar-radii')) {
-        map.addSource('radar-radii', {
+      if (!map.getSource('GeoVigil-radii')) {
+        map.addSource('GeoVigil-radii', {
           type: 'geojson',
           data: buildRadiiFeatureCollection(safeLat, safeLng, ar),
         });
 
         map.addLayer({
-          id: 'radar-radii-fill',
+          id: 'GeoVigil-radii-fill',
           type: 'fill',
-          source: 'radar-radii',
+          source: 'GeoVigil-radii',
           paint: {
             'fill-color': ['get', 'color'],
             'fill-opacity': ['match', ['get', 'key'], 'p1', 0.12, 'p2', 0.06, 0.03],
@@ -695,9 +695,9 @@ function MapLibreDeckViewport({
         });
 
         map.addLayer({
-          id: 'radar-radii-outline',
+          id: 'GeoVigil-radii-outline',
           type: 'line',
-          source: 'radar-radii',
+          source: 'GeoVigil-radii',
           paint: {
             'line-color': ['get', 'color'],
             'line-width': ['match', ['get', 'key'], 'p1', 2.0, 'p2', 1.6, 1.3],
@@ -707,16 +707,16 @@ function MapLibreDeckViewport({
         });
       }
 
-      if (!map.getSource('radar-probe-center')) {
-        map.addSource('radar-probe-center', {
+      if (!map.getSource('GeoVigil-probe-center')) {
+        map.addSource('GeoVigil-probe-center', {
           type: 'geojson',
           data: buildProbeCenterCollection(safeLat, safeLng),
         });
 
         map.addLayer({
-          id: 'radar-probe-dot',
+          id: 'GeoVigil-probe-dot',
           type: 'circle',
-          source: 'radar-probe-center',
+          source: 'GeoVigil-probe-center',
           paint: {
             'circle-radius': 5.5,
             'circle-color': '#06b6d4',
@@ -726,16 +726,16 @@ function MapLibreDeckViewport({
         });
       }
 
-      if (!map.getSource('radar-user-location')) {
-        map.addSource('radar-user-location', {
+      if (!map.getSource('GeoVigil-user-location')) {
+        map.addSource('GeoVigil-user-location', {
           type: 'geojson',
           data: buildUserLocationCollection(ul, vm),
         });
 
         map.addLayer({
-          id: 'radar-user-location-halo',
+          id: 'GeoVigil-user-location-halo',
           type: 'circle',
-          source: 'radar-user-location',
+          source: 'GeoVigil-user-location',
           paint: {
             'circle-radius': 14,
             'circle-color': '#10b981',
@@ -746,9 +746,9 @@ function MapLibreDeckViewport({
         });
 
         map.addLayer({
-          id: 'radar-user-location-dot',
+          id: 'GeoVigil-user-location-dot',
           type: 'circle',
-          source: 'radar-user-location',
+          source: 'GeoVigil-user-location',
           paint: {
             'circle-radius': 6.5,
             'circle-color': '#10b981',
@@ -758,16 +758,16 @@ function MapLibreDeckViewport({
         });
       }
 
-      if (!map.getSource('radar-ruler-line')) {
-        map.addSource('radar-ruler-line', {
+      if (!map.getSource('GeoVigil-ruler-line')) {
+        map.addSource('GeoVigil-ruler-line', {
           type: 'geojson',
           data: buildRulerLineCollection(rp.pointA, rp.pointB, vm),
         });
 
         map.addLayer({
-          id: 'radar-ruler-casing',
+          id: 'GeoVigil-ruler-casing',
           type: 'line',
-          source: 'radar-ruler-line',
+          source: 'GeoVigil-ruler-line',
           paint: {
             'line-color': 'rgba(15, 23, 42, 0.78)',
             'line-width': 4.5,
@@ -775,9 +775,9 @@ function MapLibreDeckViewport({
         });
 
         map.addLayer({
-          id: 'radar-ruler-stroke',
+          id: 'GeoVigil-ruler-stroke',
           type: 'line',
-          source: 'radar-ruler-line',
+          source: 'GeoVigil-ruler-line',
           paint: {
             'line-color': '#f59e0b',
             'line-width': 2.5,
@@ -786,16 +786,16 @@ function MapLibreDeckViewport({
         });
       }
 
-      if (!map.getSource('radar-ruler-points')) {
-        map.addSource('radar-ruler-points', {
+      if (!map.getSource('GeoVigil-ruler-points')) {
+        map.addSource('GeoVigil-ruler-points', {
           type: 'geojson',
           data: buildRulerPointsCollection(rp.pointA, rp.pointB, vm),
         });
 
         map.addLayer({
-          id: 'radar-ruler-endpoints',
+          id: 'GeoVigil-ruler-endpoints',
           type: 'circle',
-          source: 'radar-ruler-points',
+          source: 'GeoVigil-ruler-points',
           paint: {
             'circle-radius': 6.5,
             'circle-color': '#f59e0b',
@@ -997,12 +997,12 @@ function MapLibreDeckViewport({
       : null;
     const targetLng = probeCoords ? probeCoords.lng : null;
 
-    const src = map.getSource('radar-radii') as maplibregl.GeoJSONSource | undefined;
+    const src = map.getSource('GeoVigil-radii') as maplibregl.GeoJSONSource | undefined;
     if (src) {
       src.setData(buildRadiiFeatureCollection(targetLat, targetLng, activeRadius));
     }
 
-    const probeSrc = map.getSource('radar-probe-center') as maplibregl.GeoJSONSource | undefined;
+    const probeSrc = map.getSource('GeoVigil-probe-center') as maplibregl.GeoJSONSource | undefined;
     if (probeSrc) {
       probeSrc.setData(buildProbeCenterCollection(targetLat, targetLng));
     }
@@ -1014,7 +1014,7 @@ function MapLibreDeckViewport({
     if (!map) return;
 
     if (styleLoadedRef.current) {
-      const src = map.getSource('radar-user-location') as maplibregl.GeoJSONSource | undefined;
+      const src = map.getSource('GeoVigil-user-location') as maplibregl.GeoJSONSource | undefined;
       if (src) {
         src.setData(buildUserLocationCollection(userLocation, viewMode));
       }
@@ -1088,11 +1088,11 @@ function MapLibreDeckViewport({
 
     const targetB = rulerPoints.pointB ?? (rulerActive && rulerPoints.pointA ? hoverRulerCoord : null);
     if (styleLoadedRef.current) {
-      const lineSrc = map.getSource('radar-ruler-line') as maplibregl.GeoJSONSource | undefined;
+      const lineSrc = map.getSource('GeoVigil-ruler-line') as maplibregl.GeoJSONSource | undefined;
       if (lineSrc) {
         lineSrc.setData(buildRulerLineCollection(rulerPoints.pointA, targetB, viewMode));
       }
-      const ptsSrc = map.getSource('radar-ruler-points') as maplibregl.GeoJSONSource | undefined;
+      const ptsSrc = map.getSource('GeoVigil-ruler-points') as maplibregl.GeoJSONSource | undefined;
       if (ptsSrc) {
         ptsSrc.setData(buildRulerPointsCollection(rulerPoints.pointA, rulerPoints.pointB, viewMode));
       }
@@ -1493,7 +1493,7 @@ function LeafletFallbackMap({
   onProbeCoordinate,
   onSelectHazard,
   onVisibleCitiesChange,
-}: RadarMapProps) {
+}: GeoVigilMapProps) {
   const mapElRef = useRef<HTMLDivElement | null>(null);
   const windCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const globeCanvasRef = useRef<HTMLCanvasElement | null>(null);

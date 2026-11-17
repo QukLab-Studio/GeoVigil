@@ -34,7 +34,7 @@ import type {
   HazardRefreshMinutes,
   LayerVisibility,
   ThemeMode,
-} from '../types/radar';
+} from '../types/GeoVigil';
 import { SIDEBAR_ACTIVE_FEED_SUMMARY } from '../data/attributions';
 import { REGIONS_DATA, findHazardsNear, getCityLocalTime } from '../data/regions';
 

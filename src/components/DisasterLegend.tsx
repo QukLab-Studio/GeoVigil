@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp, Crosshair, Info, Layers, MapPin } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import type { HazardEvent, LayerVisibility } from '../types/radar';
+import type { HazardEvent, LayerVisibility } from '../types/GeoVigil';
 
 interface DisasterLegendProps {
   layers: LayerVisibility;
