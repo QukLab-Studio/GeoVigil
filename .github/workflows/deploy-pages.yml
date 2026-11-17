@@ -1,4 +1,4 @@
-name: Deploy GeoVigil to GitHub Pages
+name: Deploy Risk Radar to GitHub Pages
 
 on:
   push:

@@ -52,7 +52,7 @@ export default function AuthGateModal({
         <div className="px-4 sm:px-5 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span
-              aria-label="GeoVigil"
+              aria-label="Risk Radar"
               className="font-mono-tabular font-extrabold text-[11px] leading-[1.05] tracking-wide text-white bg-gradient-to-r from-blue-600 to-cyan-500 px-2.5 py-1 rounded-md shadow-sm flex flex-col items-center justify-center shrink-0"
             >
               <span>Risk</span>
@@ -76,7 +76,7 @@ export default function AuthGateModal({
         {/* Body */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
           <p id="auth-gate-desc" className="text-xs text-slate-300 leading-relaxed">
-            Confirm the quick-reference &amp; accountability terms below to enter GeoVigil immediately. Optional Google account linking is available inside the top-bar Account menu.
+            Confirm the quick-reference &amp; accountability terms below to enter Risk Radar immediately. Optional Google account linking is available inside the top-bar Account menu.
           </p>
 
           {authReady && user && (
@@ -146,7 +146,7 @@ export default function AuthGateModal({
               className="mt-0.5 w-4 h-4 accent-cyan-500 cursor-pointer shrink-0"
             />
             <span className="text-[11px] sm:text-xs text-slate-200 leading-snug">
-              I acknowledge that GeoVigil is a quick-reference tool only, accept full personal
+              I acknowledge that Risk Radar is a quick-reference tool only, accept full personal
               accountability for its usage, and will consult local government authorities.
             </span>
           </label>

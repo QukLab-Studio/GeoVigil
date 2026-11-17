@@ -1391,7 +1391,7 @@ function MapLibreDeckViewport({
           theme === 'light' ? 'bg-[#e2e8f0]' : 'map-dim-dark bg-[#111827]'
         }`}
         role="region"
-        aria-label="Interactive global GeoVigil map"
+        aria-label="Interactive global risk radar map"
       />
 
       {/* Live rubber-band tooltip while moving mouse after placing Point A */}

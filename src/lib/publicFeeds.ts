@@ -80,7 +80,7 @@ async function fetchJsonUniversal<T>(
 
   try {
     const reqHeaders: Record<string, string> = isServer
-      ? { 'User-Agent': 'GeoVigil/2.0 (Geospatial Meteorology Telemetry)', ...headers }
+      ? { 'User-Agent': 'RiskRadar/2.0 (Geospatial Meteorology Telemetry)', ...headers }
       : { ...headers };
 
     const response = await fetch(
@@ -116,7 +116,7 @@ async function fetchTextUniversal(
 
   try {
     const reqHeaders: Record<string, string> = isServer
-      ? { 'User-Agent': 'GeoVigil/2.0 (Geospatial Meteorology Telemetry)', ...headers }
+      ? { 'User-Agent': 'RiskRadar/2.0 (Geospatial Meteorology Telemetry)', ...headers }
       : { ...headers };
 
     const response = await fetch(

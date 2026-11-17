@@ -1,5 +1,5 @@
 {
-  "name": "GeoVigil — Global Meteorology & Multi-Hazard Telemetry",
+  "name": "Risk Radar — Global Meteorology & Multi-Hazard Telemetry",
   "description": "Real-time global meteorology, air quality, and multi-hazard situational radar powered by MapLibre GL JS, Deck.gl, USGS, GDACS, NASA EONET, and Open-Meteo.",
   "requestFramePermissions": ["geolocation"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

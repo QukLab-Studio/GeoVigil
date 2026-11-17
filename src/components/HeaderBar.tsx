@@ -167,7 +167,7 @@ export default function HeaderBar({
         <button
           type="button"
           onClick={onOpenAbout}
-          title="GeoVigil · About & Legal Disclaimer"
+          title="Risk Radar · About & Legal Disclaimer"
           aria-label="Open About and Legal Disclaimer"
           className="font-mono-tabular font-extrabold text-[11px] sm:text-xs leading-[1.05] tracking-wide text-white bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 px-2.5 py-1 rounded-md shadow-sm flex flex-col items-center justify-center shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400"
         >

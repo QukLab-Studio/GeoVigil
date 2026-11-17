@@ -1,10 +1,10 @@
 {
-  "projectId": "GeoVigil-global",
+  "projectId": "riskradar-global",
   "appId": "1:281741121127:web:a95a650810544c4e29a6c2",
   "apiKey": "AIzaSyB129Ex33aBElw_tOvmAK9gmmxPIZqJpmQ",
-  "authDomain": "GeoVigil-global.firebaseapp.com",
+  "authDomain": "riskradar-global.firebaseapp.com",
   "firestoreDatabaseId": "(default)",
-  "storageBucket": "GeoVigil-global.firebasestorage.app",
+  "storageBucket": "riskradar-global.firebasestorage.app",
   "messagingSenderId": "281741121127",
   "measurementId": "",
   "oAuthClientId": "",

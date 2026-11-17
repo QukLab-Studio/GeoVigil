@@ -1,6 +1,6 @@
 # App Store & Google Play Launch Flow, Optional Auth, and Account Deletion
 
-This refactor brings GeoVigil's onboarding, authentication, and data-deletion lifecycle into compliance with Apple App Store and Google Play guidelines. Users can acknowledge the liability disclaimer locally (`v2026.1`) and enter the map immediately without mandatory sign-in, optionally link a Google account from the top bar or About modal, permanently delete both their Firestore record and Firebase Auth account in-app, and inspect clickable official **Data Sources** links in the legal modal.
+This refactor brings Risk Radar's onboarding, authentication, and data-deletion lifecycle into compliance with Apple App Store and Google Play guidelines. Users can acknowledge the liability disclaimer locally (`v2026.1`) and enter the map immediately without mandatory sign-in, optionally link a Google account from the top bar or About modal, permanently delete both their Firestore record and Firebase Auth account in-app, and inspect clickable official **Data Sources** links in the legal modal.
 
 ## User Review & Critical Decisions
 
@@ -41,7 +41,7 @@ This refactor brings GeoVigil's onboarding, authentication, and data-deletion li
      - The **About & Legal Disclaimer** modal displays a clearly labeled **Data Sources** section with clickable external links to **USGS** (`https://earthquake.usgs.gov`), **GDACS** (`https://www.gdacs.org`), **NASA EONET** (`https://eonet.gsfc.nasa.gov`), and **UN News** (`https://news.un.org`) alongside the complete audited source attribution catalog.
 
 - **Visual Identity & Theme**:
-  - Preserves GeoVigil's calibrated dark/light dual-theme palette (`bg-slate-950` / `bg-slate-900` dark surfaces with `src/index.css` light-mode counterparts), `Inter` UI typography, and `JetBrains Mono` tabular figures for versions (`v2026.1`) and UTC timestamps.
+  - Preserves Risk Radar's calibrated dark/light dual-theme palette (`bg-slate-950` / `bg-slate-900` dark surfaces with `src/index.css` light-mode counterparts), `Inter` UI typography, and `JetBrains Mono` tabular figures for versions (`v2026.1`) and UTC timestamps.
   - **Destructive Action Hierarchy**: **Delete Account & Data** uses high-contrast rose/crimson styling (`bg-rose-700 hover:bg-rose-600 border-rose-500 text-white`) paired with a calm confirmation guard so accidental taps cannot trigger deletion.
   - **Zero-Pill Discipline & Contrast**: Account status, version (`v2026.1`), and license/source labels render as unboxed typographic metadata with `·` separators and ≥ 4.5:1 WCAG AA contrast across both light and dark modes.
 
