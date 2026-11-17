@@ -12,14 +12,14 @@ You can publish GeoVigil to a free `https://` website link entirely inside your 
 ### Step 1 — Upload Your Files to GitHub (in Browser)
 1. Extract your downloaded `.zip` file on your PC (**Right-click → Extract All...** → e.g. `C:\GeoVigil`). *(Important: Do **not** upload `node_modules` if you ran it locally earlier — upload only the extracted project files.)*
 2. Sign in to [https://github.com/](https://github.com/) and click the **`+`** icon (top-right) → **New repository**.
-3. Give it a name (e.g., `GeoVigil`), leave it Public (or Private for Netlify), and click **Create repository**.
+3. Give it a name (e.g., `risk-radar`), leave it Public (or Private for Netlify), and click **Create repository**.
 4. On the next screen, click **`uploading an existing file`**, drag and drop all files/folders from inside your extracted `GeoVigil` folder into the browser window, and click **Commit changes**.
    *(Tip: You can also click the GitHub export icon directly inside Google AI Studio's top bar to push to GitHub in one click!)*
 
 ### Step 2A — Get a Free Netlify Link (`*.netlify.app`) — Recommended
 1. Go to [https://app.netlify.com/](https://app.netlify.com/) and sign up / log in with your **GitHub** account.
 2. Click **Add new site** → **Import an existing project** → **GitHub**.
-3. Select your **`GeoVigil`** repository and click **Deploy** (all build settings and serverless live-feed functions are already pre-configured in `netlify.toml` and `.npmrc`!).
+3. Select your **`risk-radar`** repository and click **Deploy** (all build settings and serverless live-feed functions are already pre-configured in `netlify.toml` and `.npmrc`!).
 4. In ~1–2 minutes, Netlify gives you a live link such as `https://your-site-name.netlify.app`.
 
 ### Step 2B — Or Get a Free GitHub Pages Link (`*.github.io`)

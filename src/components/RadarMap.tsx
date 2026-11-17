@@ -1243,7 +1243,7 @@ function MapLibreDeckViewport({
 
     const buildDeckLayers = (windSegments: WindSegment[]) => {
       const hazardLayer = new ScatterplotLayer<HazardEvent>({
-        id: 'GeoVigil-hazards',
+        id: 'risk-radar-hazards',
         data: filteredHazards,
         getPosition: (d) => [d.lng, viewMode === '2D' ? clampMercatorLat(d.lat).lat : d.lat],
         getFillColor: (d) => hexToRgba(d.color, 195),
@@ -1287,7 +1287,7 @@ function MapLibreDeckViewport({
       }
 
       const windLineLayer = new LineLayer<WindSegment>({
-        id: 'GeoVigil-wind-vectors',
+        id: 'risk-radar-wind-vectors',
         data: windSegments,
         getSourcePosition: (d) => d.source,
         getTargetPosition: (d) => d.target,
@@ -1298,7 +1298,7 @@ function MapLibreDeckViewport({
       });
 
       const windHeadLayer = new ScatterplotLayer<WindSegment>({
-        id: 'GeoVigil-wind-heads',
+        id: 'risk-radar-wind-heads',
         data: windSegments,
         getPosition: (d) => d.target,
         getFillColor: (d) => d.headColor,
