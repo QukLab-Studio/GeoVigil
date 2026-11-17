@@ -303,7 +303,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Risk Radar Express server listening on http://0.0.0.0:${PORT}`);
+    console.log(`GeoVigil Express server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

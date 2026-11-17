@@ -68,7 +68,7 @@ import type {
 
 type MobileSheet = 'none' | 'lens' | 'weather' | 'cities';
 
-const PREFS_STORAGE_KEY = 'riskradar_ui_prefs_v1';
+const PREFS_STORAGE_KEY = 'GeoVigil_ui_prefs_v1';
 
 const FONT_SCALE_PX: Record<FontScale, string> = {
   sm: '14px',

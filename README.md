@@ -1,19 +1,19 @@
-# Risk Radar — Global Meteorology & Multi-Hazard Telemetry
+# GeoVigil — Global Meteorology & Multi-Hazard Telemetry
 **Revision 1.0** · © QukLab.Studio · By CLaw
 
-Risk Radar is a real-time situational awareness application visualizing global meteorology, air quality indices, and live multi-hazard alerts (USGS earthquakes, GDACS humanitarian alerts, NASA EONET wildfires, Open-Meteo atmospheric telemetry).
+GeoVigil is a real-time situational awareness application visualizing global meteorology, air quality indices, and live multi-hazard alerts (USGS earthquakes, GDACS humanitarian alerts, NASA EONET wildfires, Open-Meteo atmospheric telemetry).
 
 ---
 
 ## Option A: Free Public Website Link via GitHub & Netlify (Zero CMD / Zero Node.js Needed!)
 
-You can publish Risk Radar to a free `https://` website link entirely inside your web browser without installing Node.js or opening Command Prompt on your PC.
+You can publish GeoVigil to a free `https://` website link entirely inside your web browser without installing Node.js or opening Command Prompt on your PC.
 
 ### Step 1 — Upload Your Files to GitHub (in Browser)
-1. Extract your downloaded `.zip` file on your PC (**Right-click → Extract All...** → e.g. `C:\RiskRadar`). *(Important: Do **not** upload `node_modules` if you ran it locally earlier — upload only the extracted project files.)*
+1. Extract your downloaded `.zip` file on your PC (**Right-click → Extract All...** → e.g. `C:\GeoVigil`). *(Important: Do **not** upload `node_modules` if you ran it locally earlier — upload only the extracted project files.)*
 2. Sign in to [https://github.com/](https://github.com/) and click the **`+`** icon (top-right) → **New repository**.
 3. Give it a name (e.g., `risk-radar`), leave it Public (or Private for Netlify), and click **Create repository**.
-4. On the next screen, click **`uploading an existing file`**, drag and drop all files/folders from inside your extracted `RiskRadar` folder into the browser window, and click **Commit changes**.
+4. On the next screen, click **`uploading an existing file`**, drag and drop all files/folders from inside your extracted `GeoVigil` folder into the browser window, and click **Commit changes**.
    *(Tip: You can also click the GitHub export icon directly inside Google AI Studio's top bar to push to GitHub in one click!)*
 
 ### Step 2A — Get a Free Netlify Link (`*.netlify.app`) — Recommended
@@ -25,7 +25,7 @@ You can publish Risk Radar to a free `https://` website link entirely inside you
 ### Step 2B — Or Get a Free GitHub Pages Link (`*.github.io`)
 1. Open your repository on GitHub → click **Settings** (top tab) → click **Pages** (left sidebar).
 2. Under **Build and deployment → Source**, change *Deploy from a branch* to **`GitHub Actions`**.
-3. Go to the **Actions** tab, select **Deploy Risk Radar to GitHub Pages**, and click **Run workflow** (it also runs automatically on every future push).
+3. Go to the **Actions** tab, select **Deploy GeoVigil to GitHub Pages**, and click **Run workflow** (it also runs automatically on every future push).
 4. Once green (~1–2 minutes), your live link appears as `https://<your-username>.github.io/<repo-name>/`.
 
 ### Step 3 — Authorize Your New Website Domain in Firebase (30 Seconds)
@@ -40,13 +40,13 @@ So Google Sign-In works on your new public link:
 
 ### 1. Extract the Downloaded `.zip` File
 1. Right-click the downloaded `.zip` file in File Explorer and click **`Extract All...`** (do **not** click *Open*).
-2. Set the destination folder to **`C:\RiskRadar`** and click **Extract**.
+2. Set the destination folder to **`C:\GeoVigil`** and click **Extract**.
 
 ### 2. Launch Locally
-- **One-Click Launcher:** Install **Node.js LTS** from [https://nodejs.org/](https://nodejs.org/), open `C:\RiskRadar`, and double-click **`start.bat`**. (If SmartScreen appears, click **More info → Run anyway**). Also ensure `localhost` is added under Firebase **Authorized domains**.
+- **One-Click Launcher:** Install **Node.js LTS** from [https://nodejs.org/](https://nodejs.org/), open `C:\GeoVigil`, and double-click **`start.bat`**. (If SmartScreen appears, click **More info → Run anyway**). Also ensure `localhost` is added under Firebase **Authorized domains**.
 - **Or via PowerShell:**
   ```powershell
-  cd C:\RiskRadar
+  cd C:\GeoVigil
   npm.cmd install --legacy-peer-deps
   npm.cmd run dev
   ```
