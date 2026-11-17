@@ -1,6 +1,6 @@
 import { Clock, Pause, Play } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CityHub, HazardEvent } from '../types/GeoVigil';
+import type { CityHub, HazardEvent } from '../types/radar';
 import { ALL_CITIES, findHazardsNear, getCityLocalTime } from '../data/regions';
 
 interface CitiesInViewProps {

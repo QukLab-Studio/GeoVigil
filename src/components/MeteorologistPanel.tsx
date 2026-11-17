@@ -1,5 +1,5 @@
 import { AlertTriangle, ChevronUp, RefreshCw } from 'lucide-react';
-import type { CityHub, HazardEvent, WeatherTelemetry } from '../types/GeoVigil';
+import type { CityHub, HazardEvent, WeatherTelemetry } from '../types/radar';
 import { getCityLocalTime } from '../data/regions';
 
 interface MeteorologistProps {

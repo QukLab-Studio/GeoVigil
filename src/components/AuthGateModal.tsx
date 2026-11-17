@@ -56,7 +56,7 @@ export default function AuthGateModal({
               className="font-mono-tabular font-extrabold text-[11px] leading-[1.05] tracking-wide text-white bg-gradient-to-r from-blue-600 to-cyan-500 px-2.5 py-1 rounded-md shadow-sm flex flex-col items-center justify-center shrink-0"
             >
               <span>Risk</span>
-              <span>GeoVigil</span>
+              <span>Radar</span>
             </span>
             <div className="min-w-0">
               <h1 id="auth-gate-title" className="text-sm sm:text-base font-bold text-white truncate">
@@ -188,7 +188,7 @@ export default function AuthGateModal({
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
             )}
             <span>
-              {savingAck ? 'Entering GeoVigil...' : 'Acknowledge & Enter Map'}
+              {savingAck ? 'Entering Radar...' : 'Acknowledge & Enter Map'}
             </span>
           </button>
         </div>

@@ -1,4 +1,4 @@
-import type { CityHub, HazardEvent } from '../types/GeoVigil';
+import type { CityHub, HazardEvent } from '../types/radar';
 
 export interface RegionGroup {
   color: string;

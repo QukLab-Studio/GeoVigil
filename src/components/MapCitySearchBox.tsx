@@ -2,7 +2,7 @@ import { Globe, Loader2, MapPin, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ALL_CITIES, findHazardsNear, getCityLocalTime } from '../data/regions';
 import { fetchTelemetryGeocode } from '../lib/telemetryClient';
-import type { CityHub, GeocodeResult, HazardEvent } from '../types/GeoVigil';
+import type { CityHub, GeocodeResult, HazardEvent } from '../types/radar';
 
 interface MapCitySearchBoxProps {
   open: boolean;

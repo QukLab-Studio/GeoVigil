@@ -3,7 +3,7 @@ import type {
   GeocodeResult,
   HazardsApiResponse,
   WeatherTelemetry,
-} from '../../src/types/GeoVigil';
+} from '../../src/types/radar';
 import {
   type FeedEnvKeys,
   buildConfigStatusUniversal,

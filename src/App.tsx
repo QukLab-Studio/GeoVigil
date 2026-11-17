@@ -4,7 +4,7 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
-import { ChevronDown, CloudSun, Globe2, LocateFixed, GeoVigil, Ruler, X } from 'lucide-react';
+import { ChevronDown, CloudSun, Globe2, LocateFixed, Radar, Ruler, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AboutDisclaimerModal from './components/AboutDisclaimerModal';
 import AuthGateModal from './components/AuthGateModal';
@@ -17,9 +17,9 @@ import LocationPromptModal, {
 } from './components/LocationPromptModal';
 import MapCitySearchBox from './components/MapCitySearchBox';
 import MeteorologistPanel, { MeteorologistContent } from './components/MeteorologistPanel';
-import GeoVigilMap, { type MapActionCommand } from './components/GeoVigilMap';
+import RadarMap, { type MapActionCommand } from './components/RadarMap';
 import SidebarDrawer from './components/SidebarDrawer';
-import TacticalGeoVigilHud, { TacticalGeoVigilLensContent } from './components/TacticalGeoVigilHud';
+import TacticalRadarHud, { TacticalRadarLensContent } from './components/TacticalRadarHud';
 import {
   ALL_CITIES,
   computeBearingDeg,
@@ -64,7 +64,7 @@ import type {
   UserLocation,
   ViewMode,
   WeatherTelemetry,
-} from './types/GeoVigil';
+} from './types/radar';
 
 type MobileSheet = 'none' | 'lens' | 'weather' | 'cities';
 
@@ -1015,7 +1015,7 @@ export default function App() {
       <main className="flex-1 min-h-0 flex flex-col relative overflow-hidden">
         {/* Interactive Map Stage (WebGL MapLibre + Deck.gl, or Automatic Leaflet Fallback) */}
         <div className="flex-1 min-h-0 relative overflow-hidden">
-          <GeoVigilMap
+          <RadarMap
             currentCity={currentCity}
             probeCoords={probeCoords}
             userLocation={userLocation}
@@ -1048,9 +1048,9 @@ export default function App() {
             hudMinimized={hudMinimized}
           />
 
-          {/* Desktop Right-Side Rail: GeoVigil Lens HUD + Collapsible Disaster Legend */}
+          {/* Desktop Right-Side Rail: Radar Lens HUD + Collapsible Disaster Legend */}
           <div className="hidden md:flex flex-col items-end gap-2 absolute top-3.5 right-3.5 z-30 pointer-events-none max-h-[calc(100%-122px)] overflow-y-auto no-scrollbar">
-            <TacticalGeoVigilHud
+            <TacticalRadarHud
               embedded
               minimized={hudMinimized}
               onToggleMinimize={() => setHudMinimized((m) => !m)}
@@ -1206,7 +1206,7 @@ export default function App() {
             role="region"
             aria-label={
               mobileSheet === 'lens'
-                ? 'Tactical GeoVigil Lens controls'
+                ? 'Tactical Radar Lens controls'
                 : mobileSheet === 'weather'
                   ? 'Meteorologist weather outlook'
                   : 'Cities in current view'
@@ -1215,7 +1215,7 @@ export default function App() {
             <div className="px-3.5 py-2 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
               <span className="text-xs font-bold uppercase tracking-wider text-cyan-400 truncate">
                 {mobileSheet === 'lens'
-                  ? 'GeoVigil Lens'
+                  ? 'Radar Lens'
                   : mobileSheet === 'weather'
                     ? `${probeCoords?.label ?? 'Global'} · Weather`
                     : `In View (${visibleCityNames.length})`}
@@ -1233,7 +1233,7 @@ export default function App() {
             <div className="overflow-y-auto flex-1 select-text">
               {mobileSheet === 'lens' && (
                 <div className="p-2.5">
-                  <TacticalGeoVigilLensContent
+                  <TacticalRadarLensContent
                     compact
                     probeCoords={probeCoords}
                     activeRadius={activeRadius}
@@ -1290,7 +1290,7 @@ export default function App() {
 
         {/* Mobile Ergonomic Thumb-Zone Navigation Bar */}
         <nav
-          aria-label="Mobile GeoVigil panels"
+          aria-label="Mobile radar panels"
           className="md:hidden shrink-0 h-[56px] pb-[env(safe-area-inset-bottom)] bg-slate-950/96 border-t border-slate-800 grid grid-cols-3 z-30"
         >
           <button
@@ -1301,8 +1301,8 @@ export default function App() {
               mobileSheet === 'lens' ? 'text-cyan-400 bg-slate-900/80' : 'text-slate-300'
             }`}
           >
-            <GeoVigil className="w-4 h-4" aria-hidden="true" />
-            <span>{mobileSheet === 'lens' ? 'Minimize' : 'GeoVigil Lens'}</span>
+            <Radar className="w-4 h-4" aria-hidden="true" />
+            <span>{mobileSheet === 'lens' ? 'Minimize' : 'Radar Lens'}</span>
           </button>
 
           <button

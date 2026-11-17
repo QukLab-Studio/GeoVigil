@@ -146,7 +146,7 @@ export default function AboutDisclaimerModal({
               className="font-mono-tabular font-extrabold text-[11px] leading-[1.05] tracking-wide text-white bg-gradient-to-r from-blue-600 to-cyan-500 px-2.5 py-1 rounded shadow-sm flex flex-col items-center justify-center shrink-0"
             >
               <span>Risk</span>
-              <span>GeoVigil</span>
+              <span>Radar</span>
             </span>
             <h2 id="about-modal-title" className="text-sm sm:text-base font-bold text-white truncate">
               About &amp; Legal Disclaimer
