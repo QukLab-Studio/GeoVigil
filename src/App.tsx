@@ -143,7 +143,7 @@ export default function App() {
   const [hudMinimized, setHudMinimized] = useState<boolean>(
     () => initialPrefs.hudMinimized ?? true
   );
-  const [theme, setTheme] = useState<ThemeMode>(() => initialPrefs.theme ?? 'dark');
+  const [theme, setTheme] = useState<ThemeMode>(() => initialPrefs.theme ?? 'light');
   const [billboardSpeed, setBillboardSpeed] = useState<number>(() => {
     const s = initialPrefs.billboardSpeed ?? 1;
     return Math.max(1, Math.min(15, Number.isFinite(s) ? s : 1));

@@ -361,7 +361,7 @@ export default function SidebarDrawer({
 
       <aside
         id="sidebarDrawer"
-        aria-label="Risk Radar Console Settings"
+        aria-label="GeoVigil Console Settings"
         aria-hidden={!open}
         className={`fixed top-0 bottom-0 left-0 w-full max-w-[375px] bg-slate-950/98 backdrop-blur-xl border-r border-slate-800 z-50 flex flex-col shadow-2xl transition-transform duration-200 ease-out select-text ${
           open ? 'translate-x-0' : '-translate-x-full pointer-events-none'
@@ -369,7 +369,7 @@ export default function SidebarDrawer({
       >
         <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
           <h2 className="text-sm font-bold text-white tracking-wide">
-            Risk Radar Settings &amp; Search
+            GeoVigil Settings &amp; Search
           </h2>
           <button
             ref={closeBtnRef}
@@ -1102,7 +1102,7 @@ export default function SidebarDrawer({
           {/* About App & Standard Liability Disclaimer Card */}
           <section className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2 pb-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-white">Risk Radar · &copy; QukLab.Studio</span>
+              <span className="text-xs font-bold text-white">GeoVigil · &copy; QukLab.Studio</span>
               <span className="text-[10px] font-mono-tabular text-cyan-300">By CLaw</span>
             </div>
             <div className="flex items-center justify-between gap-2 pt-0.5">

@@ -137,17 +137,46 @@ export default function HeaderBar({
 
   const scrollToolbar = useCallback((direction: 'left' | 'right') => {
     const el = toolbarScrollRef.current;
-    if (!el) return;
-    const step = Math.max(84, Math.round(el.clientWidth * 0.78));
-    el.scrollBy({
-      left: direction === 'left' ? -step : step,
-      behavior: 'smooth',
+    const row = el?.firstElementChild as HTMLElement | null;
+    if (!el || !row) return;
+
+    const items = Array.from(row.children) as HTMLElement[];
+    if (items.length === 0) return;
+
+    const elRect = el.getBoundingClientRect();
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const targets = items.map((item) => {
+      const r = item.getBoundingClientRect();
+      const itemCenterInContent = el.scrollLeft + (r.left - elRect.left) + r.width / 2;
+      return Math.max(0, Math.min(maxScroll, Math.round(itemCenterInContent - el.clientWidth / 2)));
+    });
+
+    let nextLeft: number | undefined;
+    if (direction === 'right') {
+      nextLeft = targets.find((t) => t > el.scrollLeft + 8);
+      if (nextLeft === undefined) nextLeft = maxScroll;
+    } else {
+      for (let i = targets.length - 1; i >= 0; i -= 1) {
+        if (targets[i] < el.scrollLeft - 8) {
+          nextLeft = targets[i];
+          break;
+        }
+      }
+      if (nextLeft === undefined) nextLeft = 0;
+    }
+
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({
+      left: nextLeft,
+      behavior: reduceMotion ? 'auto' : 'smooth',
     });
   }, []);
 
   const hasHorizontalOverflow = canScrollLeft || canScrollRight;
   const actionBtnBaseClass =
-    'h-[34px] px-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 lg:flex-1 lg:min-w-[76px] lg:max-w-[118px] snap-start cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400 transition-colors';
+    'h-[34px] px-2 sm:px-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 lg:flex-1 lg:min-w-[76px] lg:max-w-[118px] snap-center cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400 transition-colors';
 
   return (
     <header className="h-[52px] shrink-0 bg-slate-950/95 backdrop-blur-md border-b border-slate-800/80 px-1.5 sm:px-3.5 flex items-center justify-between gap-1.5 sm:gap-3 z-40">
@@ -167,12 +196,12 @@ export default function HeaderBar({
         <button
           type="button"
           onClick={onOpenAbout}
-          title="Risk Radar · About & Legal Disclaimer"
+          title="GeoVigil · About & Legal Disclaimer"
           aria-label="Open About and Legal Disclaimer"
-          className="font-mono-tabular font-extrabold text-[11px] sm:text-xs leading-[1.05] tracking-wide text-white bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 px-2.5 py-1 rounded-md shadow-sm flex flex-col items-center justify-center shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400"
+          className="font-mono-tabular font-extrabold text-[11px] sm:text-xs leading-[1.05] tracking-wide text-white bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 px-2 py-1 rounded-md shadow-sm flex flex-col items-center justify-center shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400"
         >
-          <span>Risk</span>
-          <span>Radar</span>
+          <span>Geo</span>
+          <span>Vigil</span>
         </button>
       </div>
 
@@ -198,39 +227,35 @@ export default function HeaderBar({
           aria-label="Map projection and focus controls"
         >
           <div className="flex items-center gap-1.5 w-max mx-auto lg:w-full lg:max-w-[920px] lg:justify-between xl:gap-2">
-            <div
-              className="h-[34px] flex items-center bg-slate-900/90 border border-slate-800 rounded-lg p-0.5 gap-0.5 shrink-0 snap-start"
-              role="group"
-              aria-label="Projection mode"
+            <button
+              type="button"
+              onClick={() => onChangeViewMode('2D')}
+              aria-pressed={viewMode === '2D'}
+              title="Switch to 2D Mercator map"
+              className={`${actionBtnBaseClass} ${
+                viewMode === '2D'
+                  ? 'bg-blue-600/25 border-blue-500/60 text-sky-200'
+                  : 'bg-slate-900 border-slate-800 text-slate-200 hover:text-white hover:border-cyan-500/60 hover:bg-slate-800'
+              }`}
             >
-              <button
-                type="button"
-                onClick={() => onChangeViewMode('2D')}
-                aria-pressed={viewMode === '2D'}
-                className={`h-[28px] px-2.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400 ${
-                  viewMode === '2D'
-                    ? 'bg-blue-600/25 text-sky-200 border border-blue-500/50'
-                    : 'text-slate-300 hover:text-white border border-transparent'
-                }`}
-              >
-                <MapIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>2D Map</span>
-              </button>
+              <MapIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>2D Map</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => onChangeViewMode('3D')}
-                aria-pressed={viewMode === '3D'}
-                className={`h-[28px] px-2.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400 ${
-                  viewMode === '3D'
-                    ? 'bg-blue-600/25 text-sky-200 border border-blue-500/50'
-                    : 'text-slate-300 hover:text-white border border-transparent'
-                }`}
-              >
-                <Globe2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>3D Globe</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => onChangeViewMode('3D')}
+              aria-pressed={viewMode === '3D'}
+              title="Switch to 3D Globe view"
+              className={`${actionBtnBaseClass} ${
+                viewMode === '3D'
+                  ? 'bg-blue-600/25 border-blue-500/60 text-sky-200'
+                  : 'bg-slate-900 border-slate-800 text-slate-200 hover:text-white hover:border-cyan-500/60 hover:bg-slate-800'
+              }`}
+            >
+              <Globe2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>3D Globe</span>
+            </button>
 
             <button
               type="button"

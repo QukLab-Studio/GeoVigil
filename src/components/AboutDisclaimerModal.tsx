@@ -142,11 +142,10 @@ export default function AboutDisclaimerModal({
         <div className="px-4 sm:px-5 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span
-              aria-label="Risk Radar"
-              className="font-mono-tabular font-extrabold text-[11px] leading-[1.05] tracking-wide text-white bg-gradient-to-r from-blue-600 to-cyan-500 px-2.5 py-1 rounded shadow-sm flex flex-col items-center justify-center shrink-0"
+              aria-label="GeoVigil"
+              className="font-mono-tabular font-extrabold text-[11px] leading-none tracking-wide text-white bg-gradient-to-r from-blue-600 to-cyan-500 px-2.5 py-2 rounded shadow-sm flex items-center justify-center whitespace-nowrap shrink-0"
             >
-              <span>Risk</span>
-              <span>Radar</span>
+              <span>GeoVigil</span>
             </span>
             <h2 id="about-modal-title" className="text-sm sm:text-base font-bold text-white truncate">
               About &amp; Legal Disclaimer
@@ -283,7 +282,7 @@ export default function AboutDisclaimerModal({
             </div>
 
             <p className="text-xs text-slate-300 leading-relaxed">
-              Risk Radar is a global situational reference application visualizing meteorology, air quality indices, and public multi-hazard advisories across 2D Mercator and 3D Globe projections.
+              GeoVigil is a global situational reference application visualizing meteorology, air quality indices, and public multi-hazard advisories across 2D Mercator and 3D Globe projections.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
@@ -374,7 +373,7 @@ export default function AboutDisclaimerModal({
             </div>
 
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              Every active upstream feed, basemap provider, OSINT headline wire, and fallback lookup service integrated into Risk Radar is listed below alongside its licensing basis and attribution terms.
+              Every active upstream feed, basemap provider, OSINT headline wire, and fallback lookup service integrated into GeoVigil is listed below alongside its licensing basis and attribution terms.
             </p>
 
             <div className="space-y-3">
@@ -461,7 +460,7 @@ export default function AboutDisclaimerModal({
 
             <ul className="space-y-2 text-xs text-slate-200 list-disc pl-4">
               <li>
-                <strong className="text-white">Quick Reference Tool Only:</strong> Risk Radar is provided strictly as an informational quick-reference visualization tool. It is <strong className="text-amber-200">not intended or certified to be taken for real-time emergency situations</strong>, disaster response, evacuation decisions, or life-safety operations.
+                <strong className="text-white">Quick Reference Tool Only:</strong> GeoVigil is provided strictly as an informational quick-reference visualization tool. It is <strong className="text-amber-200">not intended or certified to be taken for real-time emergency situations</strong>, disaster response, evacuation decisions, or life-safety operations.
               </li>
               <li>
                 <strong className="text-white">No Developer Liability:</strong> The developer (<strong className="text-white">CLaw</strong>), <strong className="text-white">QukLab.Studio</strong>, and contributors are not responsible or liable for the user&apos;s reliance on displayed information, upstream data delays, or any resulting damages or outcomes. <strong className="text-amber-200">All accountability rests solely with the user.</strong>
@@ -470,7 +469,7 @@ export default function AboutDisclaimerModal({
                 <strong className="text-white">Consult Official Authorities:</strong> During any active weather event, seismic tremor, wildfire, flood, tsunami, or civil emergency, users are strongly advised to refer to <strong className="text-white">local government authorities</strong>, official national meteorological services, and municipal civil defense agencies.
               </li>
               <li>
-                <strong className="text-white">No Location Tracking or Storage:</strong> Selecting <strong className="text-white">Find Me</strong> always requests explicit user consent before performing a one-time position lookup only. Risk Radar <strong className="text-amber-200">never conducts continuous or background GPS tracking</strong> and never stores or logs user coordinates in any database.
+                <strong className="text-white">No Location Tracking or Storage:</strong> Selecting <strong className="text-white">Find Me</strong> always requests explicit user consent before performing a one-time position lookup only. GeoVigil <strong className="text-amber-200">never conducts continuous or background GPS tracking</strong> and never stores or logs user coordinates in any database.
               </li>
               <li>
                 <strong className="text-white">Open-Data &amp; Non-Commercial Scope:</strong> Public weather, air-quality, geocoding (Open-Meteo, CAMS, GeoNames), and RSS OSINT feeds operate under free non-commercial attribution terms; any future commercial redistribution requires applicable provider licensing. Map data &copy; OpenStreetMap contributors (ODbL); IP fallback may include GeoLite2 data created by MaxMind (maxmind.com).

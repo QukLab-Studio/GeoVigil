@@ -85,8 +85,8 @@ export default function LocationPromptModal({
         <div className="p-4 sm:p-5 space-y-3.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
           <p id="location-consent-desc">
             {isStartup
-              ? 'Risk Radar is showing the full global overview. Allow a one-time location lookup to zoom in to live local weather, air quality, and nearby hazards?'
-              : 'You selected Find Me. Please confirm whether Risk Radar may request your current position once to center the map and load local weather, air quality, and nearby hazards.'}
+              ? 'GeoVigil is showing the full global overview. Allow a one-time location lookup to zoom in to live local weather, air quality, and nearby hazards?'
+              : 'You selected Find Me. Please confirm whether GeoVigil may request your current position once to center the map and load local weather, air quality, and nearby hazards.'}
           </p>
 
           <div className="pt-3 border-t border-slate-800/90 space-y-2 text-[11px] sm:text-xs text-slate-300">
@@ -97,7 +97,7 @@ export default function LocationPromptModal({
             <ul className="space-y-1.5 text-slate-400 list-disc pl-4 leading-snug">
               <li>
                 <strong className="text-slate-200">One-Time Lookup Only:</strong> Requests your
-                coordinates once — Risk Radar <strong className="text-slate-200">never</strong>{' '}
+                coordinates once — GeoVigil <strong className="text-slate-200">never</strong>{' '}
                 tracks your movements continuously or in the background.
               </li>
               <li>

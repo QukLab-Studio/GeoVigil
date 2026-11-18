@@ -22,7 +22,7 @@ export const DISCLAIMER_VERSION = '2026.1';
 export const LOCAL_DISCLAIMER_VERSION = 'v2026.1';
 export const LOCAL_ACK_STORAGE_KEY = 'riskradar_accountability_ack_v1';
 export const ACCOUNTABILITY_STATEMENT =
-  'I acknowledge Risk Radar is a quick-reference tool only, assume full personal accountability for its use, and will consult local government authorities during emergencies.';
+  'I acknowledge GeoVigil is a quick-reference tool only, assume full personal accountability for its use, and will consult local government authorities during emergencies.';
 
 const UID_PATTERN = /^[a-zA-Z0-9_\-]+$/;
 const DISCLAIMER_VERSION_PATTERN = /^[a-zA-Z0-9._\-]+$/;
