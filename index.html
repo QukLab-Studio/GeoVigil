@@ -1,19 +1,8 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <script>
-      try {
-        var rawPrefs = window.localStorage.getItem('riskradar_ui_prefs_v1');
-        if (rawPrefs) {
-          var parsedPrefs = JSON.parse(rawPrefs);
-          if (parsedPrefs && (parsedPrefs.theme === 'dark' || parsedPrefs.theme === 'light')) {
-            document.documentElement.setAttribute('data-theme', parsedPrefs.theme);
-          }
-        }
-      } catch (e) {}
-    </script>
     <title>GeoVigil — Global Meteorology &amp; Multi-Hazard Telemetry</title>
     <meta name="description" content="Real-time global meteorology, air quality, and multi-hazard situational radar powered by MapLibre GL JS, Deck.gl, USGS, GDACS, NASA EONET, and Open-Meteo." />
     <meta property="og:title" content="GeoVigil — Global Meteorology &amp; Multi-Hazard Telemetry" />

@@ -300,17 +300,10 @@ html[data-theme="light"] [class*="bg-rose-500/10"] {
     animation: none !important;
   }
 }
-
-/* Hide floating Netlify badge and deploy-preview drawer overlays across all screen sizes */
+/* Hide floating Netlify badge */
 body > iframe[style*="position: fixed"][style*="bottom"],
-iframe[src*="netlify"],
-iframe[title*="Netlify" i],
-body > netlify-drawer,
-body > [data-netlify-deploy-preview],
-body > [id*="netlify-drawer"],
-body > [class*="netlify-drawer"] {
+iframe[src*="netlify"] {
   display: none !important;
   visibility: hidden !important;
   pointer-events: none !important;
 }
-

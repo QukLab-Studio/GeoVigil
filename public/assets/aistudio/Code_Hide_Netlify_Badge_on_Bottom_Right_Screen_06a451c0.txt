@@ -1,8 +1,0 @@
-/* Hide floating Netlify badge */
-/* Place after the last line in styles.css or index.css */
-body > iframe[style*="position: fixed"][style*="bottom"],
-iframe[src*="netlify"] {
-  display: none !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-}
