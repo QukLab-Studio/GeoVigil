@@ -1,9 +1,3 @@
-import {
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-  type User,
-} from 'firebase/auth';
 import { ChevronDown, CloudSun, Globe2, LocateFixed, Radar, Ruler, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AboutDisclaimerModal from './components/AboutDisclaimerModal';
@@ -11,6 +5,7 @@ import AuthGateModal from './components/AuthGateModal';
 import CitiesInViewRibbon, { CitiesInViewList } from './components/CitiesInViewRibbon';
 import DisasterLegend from './components/DisasterLegend';
 import DisasterModal from './components/DisasterModal';
+import ExitConfirmModal from './components/ExitConfirmModal';
 import HeaderBar from './components/HeaderBar';
 import LocationPromptModal, {
   type LocationConsentContext,
@@ -28,19 +23,13 @@ import {
   haversineKm,
 } from './data/regions';
 import {
-  DISCLAIMER_VERSION,
   LOCAL_DISCLAIMER_VERSION,
   type LocalAccountabilityState,
-  type UserAccountabilityState,
-  clearLocalAccountabilityState,
-  deleteUserAccountAndData,
-  fetchUserAccountabilityRecord,
-  formatFirebaseAuthError,
+  PREFS_STORAGE_KEY,
+  clearAllLocalPersonalTraces,
   loadLocalAccountabilityState,
   saveLocalAccountabilityState,
-  saveUserAccountabilityRecord,
 } from './lib/accountability';
-import { auth, googleProvider } from './lib/firebase';
 import {
   fetchTelemetryConfigStatus,
   fetchTelemetryHazards,
@@ -68,8 +57,6 @@ import type {
 
 type MobileSheet = 'none' | 'lens' | 'weather' | 'cities';
 
-const PREFS_STORAGE_KEY = 'riskradar_ui_prefs_v1';
-
 const FONT_SCALE_PX: Record<FontScale, string> = {
   sm: '14px',
   md: '16px',
@@ -88,7 +75,6 @@ interface StoredUiPrefs {
   fontSize?: FontScale;
   fontFamily?: FontFamilyChoice;
   hudMinimized?: boolean;
-  theme?: ThemeMode;
   billboardSpeed?: number;
   hazardRefreshMin?: HazardRefreshMinutes;
 }
@@ -143,7 +129,8 @@ export default function App() {
   const [hudMinimized, setHudMinimized] = useState<boolean>(
     () => initialPrefs.hudMinimized ?? true
   );
-  const [theme, setTheme] = useState<ThemeMode>(() => initialPrefs.theme ?? 'dark');
+  // Always start in daylight (Light) mode on every load
+  const [theme, setTheme] = useState<ThemeMode>('light');
   const [billboardSpeed, setBillboardSpeed] = useState<number>(() => {
     const s = initialPrefs.billboardSpeed ?? 1;
     return Math.max(1, Math.min(15, Number.isFinite(s) ? s : 1));
@@ -225,17 +212,10 @@ export default function App() {
     ALL_CITIES.map((c) => c.name)
   );
 
-  // Optional Firebase Auth, Cloud Accountability & Account Deletion State
-  const [authReady, setAuthReady] = useState(false);
-  const [authUser, setAuthUser] = useState<User | null>(null);
-  const [accountabilityRecord, setAccountabilityRecord] = useState<UserAccountabilityState | null>(null);
-  const [authBusy, setAuthBusy] = useState(false);
   const [savingAck, setSavingAck] = useState(false);
-  const [deletingAccount, setDeletingAccount] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [quotaUpgradeUrl, setQuotaUpgradeUrl] = useState<string | null>(null);
-  const pendingAutoAckRef = useRef(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const [exitCleared, setExitCleared] = useState(false);
+  const [exitCountdownSec, setExitCountdownSec] = useState(5);
 
   const commandIdRef = useRef(1);
   const [mapCommand, setMapCommand] = useState<MapActionCommand | null>(null);
@@ -249,185 +229,82 @@ export default function App() {
   const handleCloseAbout = useCallback(() => setAboutOpen(false), []);
   const handleCloseHazard = useCallback(() => setSelectedHazard(null), []);
 
-  const loadAccountabilityForUser = useCallback(async (user: User, autoAcknowledge: boolean) => {
-    setAuthError(null);
-    setQuotaUpgradeUrl(null);
-    try {
-      const existing = await fetchUserAccountabilityRecord(user.uid);
-      const upToDate =
-        existing !== null &&
-        existing.acknowledged &&
-        existing.disclaimerVersion === DISCLAIMER_VERSION;
-
-      if (!upToDate && autoAcknowledge && user.emailVerified) {
-        const saved = await saveUserAccountabilityRecord(user, existing);
-        setAccountabilityRecord(saved);
-      } else {
-        setAccountabilityRecord(existing);
-      }
-    } catch (err) {
-      const parsed = formatFirebaseAuthError(err);
-      setAuthError(parsed.message);
-      setQuotaUpgradeUrl(parsed.quotaUpgradeUrl ?? null);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
-      if (!active) return;
-      setAuthUser(nextUser);
-      setAuthReady(true);
-
-      if (!nextUser) {
-        pendingAutoAckRef.current = false;
-        setAccountabilityRecord(null);
-        return;
-      }
-
-      if (!nextUser.emailVerified) {
-        setAccountabilityRecord(null);
-        return;
-      }
-
-      const localConfirmed = Boolean(loadLocalAccountabilityState()?.acknowledged);
-      const shouldAutoAck = pendingAutoAckRef.current || localConfirmed;
-      pendingAutoAckRef.current = false;
-      void loadAccountabilityForUser(nextUser, shouldAutoAck);
-    });
-
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [loadAccountabilityForUser]);
-
-  const handleOptionalGoogleSignIn = useCallback(async () => {
-    setAuthBusy(true);
-    setAuthError(null);
-    setDeleteError(null);
-    setQuotaUpgradeUrl(null);
-    pendingAutoAckRef.current = Boolean(loadLocalAccountabilityState()?.acknowledged);
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      pendingAutoAckRef.current = false;
-      const parsed = formatFirebaseAuthError(err);
-      setAuthError(parsed.message);
-      setQuotaUpgradeUrl(parsed.quotaUpgradeUrl ?? null);
-    } finally {
-      setAuthBusy(false);
-    }
-  }, []);
-
-  const handleAcknowledgeAndContinue = useCallback(async () => {
+  const handleAcknowledgeAndContinue = useCallback(() => {
     setSavingAck(true);
-    setAuthError(null);
-    setQuotaUpgradeUrl(null);
     try {
       const savedLocal = saveLocalAccountabilityState();
       setLocalAck(savedLocal);
-
-      const current = auth.currentUser;
-      if (current && current.emailVerified) {
-        try {
-          const saved = await saveUserAccountabilityRecord(current, accountabilityRecord);
-          setAccountabilityRecord(saved);
-        } catch {
-          // Local acknowledgment already persisted cleanly; do not block map entry if cloud sync fails
-        }
-      }
     } finally {
       setSavingAck(false);
     }
-  }, [accountabilityRecord]);
-
-  const handleSignOutUser = useCallback(async () => {
-    setAuthBusy(true);
-    setAuthError(null);
-    setDeleteError(null);
-    try {
-      await signOut(auth);
-      setAccountabilityRecord(null);
-    } catch (err) {
-      const parsed = formatFirebaseAuthError(err);
-      setAuthError(parsed.message);
-    } finally {
-      setAuthBusy(false);
-    }
   }, []);
 
-  const handleExitApp = useCallback(async () => {
-    setAuthBusy(true);
-    setAuthError(null);
-    setDeleteError(null);
-    try {
-      if (auth.currentUser) {
-        await signOut(auth);
-      }
-    } catch {
-      // Non-fatal; clear local session regardless
-    } finally {
-      clearLocalAccountabilityState();
+  const handleRequestExitApp = useCallback(() => {
+    setSidebarOpen(false);
+    setAboutOpen(false);
+    setExitCleared(false);
+    setExitCountdownSec(5);
+    setExitConfirmOpen(true);
+  }, []);
+
+  const handleConfirmExitAndClearData = useCallback(() => {
+    clearAllLocalPersonalTraces();
+    setSidebarOpen(false);
+    setAboutOpen(false);
+    setSelectedHazard(null);
+    setMapSearchOpen(false);
+    setMobileSheet('none');
+    setCurrentCity(null);
+    setProbeCoords(null);
+    setIsCustomProbe(false);
+    setUserLocation(null);
+    setWeather(null);
+    setWeatherError(null);
+    setLoadingWeather(false);
+    setLocationNotice(null);
+    setRuler({ active: false, pointA: null, pointB: null });
+    setTheme('light');
+    setViewMode('2D');
+    setLocationConsentMode('closed');
+    setExitCountdownSec(5);
+    setExitCleared(true);
+    setExitConfirmOpen(true);
+  }, []);
+
+  useEffect(() => {
+    if (!exitConfirmOpen || !exitCleared) return;
+
+    const t4 = window.setTimeout(() => setExitCountdownSec(4), 1000);
+    const t3 = window.setTimeout(() => setExitCountdownSec(3), 2000);
+    const t2 = window.setTimeout(() => setExitCountdownSec(2), 3000);
+    const t1 = window.setTimeout(() => setExitCountdownSec(1), 4000);
+    const finishTimer = window.setTimeout(() => {
+      clearAllLocalPersonalTraces();
+      setExitCleared(false);
+      setExitConfirmOpen(false);
       setLocalAck(null);
-      setAccountabilityRecord(null);
-      setSidebarOpen(false);
-      setAboutOpen(false);
-      setUserLocation(null);
       setLocationConsentMode('startup');
-      setAuthBusy(false);
-    }
-  }, []);
+      sendMapCommand({ type: 'seeAll' });
+    }, 5000);
 
-  const handleDeleteAccountAndData = useCallback(async () => {
-    const current = auth.currentUser;
-    if (!current) return;
-    setDeletingAccount(true);
-    setDeleteError(null);
-    try {
-      await deleteUserAccountAndData(current);
-      clearLocalAccountabilityState();
-      setLocalAck(null);
-      setAccountabilityRecord(null);
-      setAuthUser(null);
-      setSidebarOpen(false);
-      setAboutOpen(false);
-      setUserLocation(null);
-      setLocationConsentMode('startup');
-    } catch (err) {
-      const parsed = formatFirebaseAuthError(err);
-      setDeleteError(parsed.message);
-    } finally {
-      setDeletingAccount(false);
-    }
-  }, []);
+    return () => {
+      window.clearTimeout(t4);
+      window.clearTimeout(t3);
+      window.clearTimeout(t2);
+      window.clearTimeout(t1);
+      window.clearTimeout(finishTimer);
+    };
+  }, [exitConfirmOpen, exitCleared, sendMapCommand]);
 
-  const hasValidLocalAck = Boolean(
+  const isGateCleared = Boolean(
     localAck?.acknowledged && localAck.version === LOCAL_DISCLAIMER_VERSION
   );
-  const isCloudAccountabilityVerified = Boolean(
-    authReady &&
-      authUser &&
-      authUser.emailVerified &&
-      accountabilityRecord &&
-      accountabilityRecord.acknowledged &&
-      accountabilityRecord.disclaimerVersion === DISCLAIMER_VERSION
-  );
-  const isGateCleared = hasValidLocalAck || isCloudAccountabilityVerified;
 
   const handleAcknowledgeInAboutModal = useCallback(() => {
     setAboutOpen(false);
-    const current = auth.currentUser;
-    if (current && current.emailVerified && accountabilityRecord?.acknowledged) {
-      void saveUserAccountabilityRecord(current, accountabilityRecord)
-        .then((saved) => setAccountabilityRecord(saved))
-        .catch(() => {
-          // Non-fatal silent refresh on re-acknowledgment
-        });
-    }
-  }, [accountabilityRecord]);
+  }, []);
 
-  // Apply and persist UI theme, typography, HUD & billboard preferences
+  // Apply theme & persist non-theme UI typography/HUD/billboard preferences
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute('data-theme', theme);
@@ -440,7 +317,6 @@ export default function App() {
           fontSize,
           fontFamily,
           hudMinimized,
-          theme,
           billboardSpeed,
           hazardRefreshMin,
         })
@@ -906,8 +782,7 @@ export default function App() {
   const handleSeeAllCountries = useCallback(() => {
     setLocationNotice(null);
     setMobileSheet('none');
-    setMapSearchOpen(true);
-    setMapSearchNonce((n) => n + 1);
+    setMapSearchOpen(false);
     sendMapCommand({ type: 'seeAll' });
   }, [sendMapCommand]);
 
@@ -938,13 +813,8 @@ export default function App() {
   }, [executeLocateMe]);
 
   const handleDismissLocationConsent = useCallback(() => {
-    const wasStartup = locationConsentMode === 'startup';
     setLocationConsentMode('closed');
-    if (wasStartup) {
-      setMapSearchOpen(true);
-      setMapSearchNonce((n) => n + 1);
-    }
-  }, [locationConsentMode]);
+  }, []);
 
   const visibleHazards = useMemo(() => {
     return hazards.filter((h) => {
@@ -1008,8 +878,7 @@ export default function App() {
         sources={sources}
         loadingHazards={loadingHazards}
         onOpenAbout={() => setAboutOpen(true)}
-        signedInEmail={authUser?.email ?? null}
-        onExitApp={() => void handleExitApp()}
+        onExitApp={handleRequestExitApp}
       />
 
       <main className="flex-1 min-h-0 flex flex-col relative overflow-hidden">
@@ -1387,9 +1256,6 @@ export default function App() {
         billboardSpeed={billboardSpeed}
         onChangeBillboardSpeed={(s) => setBillboardSpeed(Math.max(1, Math.min(15, s)))}
         onOpenAbout={() => setAboutOpen(true)}
-        userEmail={authUser?.email ?? null}
-        accountabilityRecord={accountabilityRecord}
-        onSignOut={() => void handleSignOutUser()}
       />
 
       <DisasterModal
@@ -1407,27 +1273,13 @@ export default function App() {
       <AboutDisclaimerModal
         open={aboutOpen}
         onClose={handleCloseAbout}
-        userEmail={authUser?.email ?? null}
-        emailVerified={Boolean(authUser?.emailVerified)}
-        accountabilityRecord={accountabilityRecord}
         localAck={localAck}
-        authBusy={authBusy}
-        authError={authError}
-        deletingAccount={deletingAccount}
-        deleteError={deleteError}
-        onGoogleSignIn={handleOptionalGoogleSignIn}
         onAcknowledgeAndClose={handleAcknowledgeInAboutModal}
-        onSignOut={() => void handleSignOutUser()}
-        onDeleteAccount={handleDeleteAccountAndData}
       />
 
       <AuthGateModal
         open={!isGateCleared}
-        authReady={authReady}
-        user={authUser}
         savingAck={savingAck}
-        authError={authError}
-        quotaUpgradeUrl={quotaUpgradeUrl}
         onAcknowledgeAndContinue={handleAcknowledgeAndContinue}
         onOpenFullDisclaimer={() => setAboutOpen(true)}
       />
@@ -1438,6 +1290,19 @@ export default function App() {
         locatingUser={locatingUser}
         onAllowLocate={handleAllowLocationConsent}
         onDismiss={handleDismissLocationConsent}
+      />
+
+      <ExitConfirmModal
+        open={exitConfirmOpen}
+        cleared={exitCleared}
+        countdownSec={exitCountdownSec}
+        userLocation={userLocation}
+        probeCoords={probeCoords}
+        ruler={ruler}
+        onCancel={() => {
+          if (!exitCleared) setExitConfirmOpen(false);
+        }}
+        onConfirmClearAndExit={handleConfirmExitAndClearData}
       />
     </div>
   );

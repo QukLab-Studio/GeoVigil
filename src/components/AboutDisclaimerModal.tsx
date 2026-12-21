@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   Award,
   CheckCircle2,
   Code2,
@@ -8,19 +7,16 @@ import {
   ExternalLink,
   Globe2,
   Layers,
-  Loader2,
-  LogOut,
   Mail,
   ShieldAlert,
   Sparkles,
-  Trash2,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   LIVE_DATA_AND_MAP_GROUPS,
   OPEN_SOURCE_TECH_STACK,
 } from '../data/attributions';
-import type { LocalAccountabilityState, UserAccountabilityState } from '../lib/accountability';
+import type { LocalAccountabilityState } from '../lib/accountability';
 
 const PRIMARY_DATA_SOURCE_LINKS = [
   {
@@ -48,45 +44,21 @@ const PRIMARY_DATA_SOURCE_LINKS = [
 interface AboutDisclaimerModalProps {
   open: boolean;
   onClose: () => void;
-  userEmail?: string | null;
-  emailVerified?: boolean;
-  accountabilityRecord?: UserAccountabilityState | null;
   localAck?: LocalAccountabilityState | null;
-  authBusy?: boolean;
-  authError?: string | null;
-  deletingAccount?: boolean;
-  deleteError?: string | null;
-  onGoogleSignIn?: () => Promise<void>;
   onAcknowledgeAndClose?: () => void;
-  onSignOut?: () => void;
-  onDeleteAccount?: () => Promise<void>;
 }
 
 export default function AboutDisclaimerModal({
   open,
   onClose,
-  userEmail,
-  emailVerified = false,
-  accountabilityRecord,
   localAck,
-  authBusy = false,
-  authError = null,
-  deletingAccount = false,
-  deleteError = null,
-  onGoogleSignIn,
   onAcknowledgeAndClose,
-  onSignOut,
-  onDeleteAccount,
 }: AboutDisclaimerModalProps) {
   const ackBtnRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   useEffect(() => {
-    if (!open) {
-      setConfirmDeleteOpen(false);
-      return;
-    }
+    if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     const rafId = window.requestAnimationFrame(() => {
       ackBtnRef.current?.focus();
@@ -99,16 +71,6 @@ export default function AboutDisclaimerModal({
   }, [open]);
 
   if (!open) return null;
-
-  const formattedAckTime = accountabilityRecord?.updatedAtIso
-    ? (() => {
-        try {
-          return new Date(accountabilityRecord.updatedAtIso).toLocaleString();
-        } catch {
-          return accountabilityRecord.updatedAtIso;
-        }
-      })()
-    : null;
 
   const formattedLocalAckTime = localAck?.timestamp
     ? (() => {
@@ -142,11 +104,11 @@ export default function AboutDisclaimerModal({
         <div className="px-4 sm:px-5 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span
-              aria-label="Risk Radar"
+              aria-label="GeoVigil"
               className="font-mono-tabular font-extrabold text-[11px] leading-[1.05] tracking-wide text-white bg-gradient-to-r from-blue-600 to-cyan-500 px-2.5 py-1 rounded shadow-sm flex flex-col items-center justify-center shrink-0"
             >
-              <span>Risk</span>
-              <span>Radar</span>
+              <span>Geo</span>
+              <span>Vigil</span>
             </span>
             <h2 id="about-modal-title" className="text-sm sm:text-base font-bold text-white truncate">
               About &amp; Legal Disclaimer
@@ -156,124 +118,21 @@ export default function AboutDisclaimerModal({
 
         {/* Modal Body */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed select-text">
-          {userEmail ? (
-            <section className="bg-emerald-950/25 border border-emerald-500/35 rounded-xl p-3 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>
-                      {accountabilityRecord?.acknowledged
-                        ? 'Accountability Acknowledged'
-                        : emailVerified
-                          ? 'Signed-In Verified Email'
-                          : 'Signed-In Account'}
-                    </span>
-                  </div>
-                  <div className="text-xs font-mono-tabular font-semibold text-white truncate">
-                    {userEmail}
-                  </div>
-                  {formattedAckTime ? (
-                    <div className="text-[10px] text-slate-400">
-                      Recorded v{accountabilityRecord?.disclaimerVersion} · {formattedAckTime}
-                    </div>
-                  ) : formattedLocalAckTime ? (
-                    <div className="text-[10px] text-slate-400">
-                      Local {localAck?.version} · {formattedLocalAckTime}
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {onSignOut && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onSignOut();
-                      }}
-                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-semibold text-slate-200 flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-                    >
-                      <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Sign Out</span>
-                    </button>
-                  )}
-
-                  {onDeleteAccount && (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteOpen(true)}
-                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-600 border border-red-500 text-[11px] font-semibold text-white flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors shadow-sm"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Delete Account &amp; Data</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            </section>
-          ) : (
-            <section className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cyan-300">
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>
-                      {localAck?.acknowledged
-                        ? `Guest Session · Acknowledged (${localAck.version})`
-                        : 'Guest Session · Optional Account'}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-400">
-                    {formattedLocalAckTime
-                      ? `Local acknowledgment recorded ${formattedLocalAckTime}`
-                      : 'Sign in with Google optionally to link and manage your cloud accountability record.'}
-                  </div>
-                </div>
-
-                {onGoogleSignIn && (
-                  <button
-                    type="button"
-                    disabled={authBusy}
-                    onClick={() => void onGoogleSignIn()}
-                    className="min-h-[36px] px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-2 shrink-0 cursor-pointer transition-colors shadow-sm"
-                  >
-                    {authBusy ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <span className="w-4 h-4 rounded-full bg-white flex items-center justify-center shrink-0">
-                        <svg viewBox="0 0 24 24" className="w-3 h-3" aria-hidden="true">
-                          <path
-                            fill="#EA4335"
-                            d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.41-.19-2.07H12z"
-                          />
-                          <path
-                            fill="#4285F4"
-                            d="M12 22c2.7 0 4.96-.9 6.62-2.42l-3.3-2.56c-.9.6-2.05.96-3.32.96-2.55 0-4.72-1.72-5.49-4.04H3.1v2.64A9.99 9.99 0 0 0 12 22z"
-                          />
-                          <path
-                            fill="#FBBC05"
-                            d="M6.51 13.94A5.99 5.99 0 0 1 6.2 12c0-.67.12-1.33.31-1.94V7.42H3.1A9.99 9.99 0 0 0 2 12c0 1.61.39 3.14 1.1 4.58l3.41-2.64z"
-                          />
-                          <path
-                            fill="#34A853"
-                            d="M12 6.02c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.95 3.03 14.7 2 12 2A9.99 9.99 0 0 0 3.1 7.42l3.41 2.64C7.28 7.74 9.45 6.02 12 6.02z"
-                          />
-                        </svg>
-                      </span>
-                    )}
-                    <span>{authBusy ? 'Signing In...' : 'Sign in with Google'}</span>
-                  </button>
-                )}
-              </div>
-
-              {authError && (
-                <p role="alert" className="text-[11px] text-rose-300">
-                  {authError}
-                </p>
-              )}
-            </section>
-          )}
+          <section className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {localAck?.acknowledged
+                  ? `Local-Only Session · Acknowledged (${localAck.version})`
+                  : 'Local-Only Session · No Accounts or Cloud Storage'}
+              </span>
+            </div>
+            <div className="text-[11px] text-slate-400">
+              {formattedLocalAckTime
+                ? `Local accountability recorded ${formattedLocalAckTime}. Use Exit App in the header to clear GPS and browser traces before leaving.`
+                : 'No personal accounts or remote user databases are used. Use Exit App in the header to clear GPS and local traces before leaving.'}
+            </div>
+          </section>
 
           {/* App & Attribution */}
           <section className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-3">
@@ -283,7 +142,7 @@ export default function AboutDisclaimerModal({
             </div>
 
             <p className="text-xs text-slate-300 leading-relaxed">
-              Risk Radar is a global situational reference application visualizing meteorology, air quality indices, and public multi-hazard advisories across 2D Mercator and 3D Globe projections.
+              GeoVigil is a global situational reference application visualizing meteorology, air quality indices, and public multi-hazard advisories across 2D Mercator and 3D Globe projections.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
@@ -374,7 +233,7 @@ export default function AboutDisclaimerModal({
             </div>
 
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              Every active upstream feed, basemap provider, OSINT headline wire, and fallback lookup service integrated into Risk Radar is listed below alongside its licensing basis and attribution terms.
+              Every active upstream feed, basemap provider, OSINT headline wire, and fallback lookup service integrated into GeoVigil is listed below alongside its licensing basis and attribution terms.
             </p>
 
             <div className="space-y-3">
@@ -461,7 +320,7 @@ export default function AboutDisclaimerModal({
 
             <ul className="space-y-2 text-xs text-slate-200 list-disc pl-4">
               <li>
-                <strong className="text-white">Quick Reference Tool Only:</strong> Risk Radar is provided strictly as an informational quick-reference visualization tool. It is <strong className="text-amber-200">not intended or certified to be taken for real-time emergency situations</strong>, disaster response, evacuation decisions, or life-safety operations.
+                <strong className="text-white">Quick Reference Tool Only:</strong> GeoVigil is provided strictly as an informational quick-reference visualization tool. It is <strong className="text-amber-200">not intended or certified to be taken for real-time emergency situations</strong>, disaster response, evacuation decisions, or life-safety operations.
               </li>
               <li>
                 <strong className="text-white">No Developer Liability:</strong> The developer (<strong className="text-white">CLaw</strong>), <strong className="text-white">QukLab.Studio</strong>, and contributors are not responsible or liable for the user&apos;s reliance on displayed information, upstream data delays, or any resulting damages or outcomes. <strong className="text-amber-200">All accountability rests solely with the user.</strong>
@@ -470,7 +329,7 @@ export default function AboutDisclaimerModal({
                 <strong className="text-white">Consult Official Authorities:</strong> During any active weather event, seismic tremor, wildfire, flood, tsunami, or civil emergency, users are strongly advised to refer to <strong className="text-white">local government authorities</strong>, official national meteorological services, and municipal civil defense agencies.
               </li>
               <li>
-                <strong className="text-white">No Location Tracking or Storage:</strong> Selecting <strong className="text-white">Find Me</strong> always requests explicit user consent before performing a one-time position lookup only. Risk Radar <strong className="text-amber-200">never conducts continuous or background GPS tracking</strong> and never stores or logs user coordinates in any database.
+                <strong className="text-white">No Location Tracking or Storage:</strong> Selecting <strong className="text-white">Find Me</strong> always requests explicit user consent before performing a one-time position lookup only. GeoVigil <strong className="text-amber-200">never conducts continuous or background GPS tracking</strong>, never stores user coordinates in any remote database, and prompts you to clear temporary GPS and session traces when using <strong className="text-white">Exit App</strong>.
               </li>
               <li>
                 <strong className="text-white">Open-Data &amp; Non-Commercial Scope:</strong> Public weather, air-quality, geocoding (Open-Meteo, CAMS, GeoNames), and RSS OSINT feeds operate under free non-commercial attribution terms; any future commercial redistribution requires applicable provider licensing. Map data &copy; OpenStreetMap contributors (ODbL); IP fallback may include GeoLite2 data created by MaxMind (maxmind.com).
@@ -496,74 +355,6 @@ export default function AboutDisclaimerModal({
             Acknowledge &amp; Close
           </button>
         </div>
-
-        {/* Delete Account & Data Confirmation Dialog */}
-        {confirmDeleteOpen && (
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="delete-account-dialog-title"
-            className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-          >
-            <div className="w-full max-w-[420px] bg-slate-950 border border-rose-500/60 rounded-2xl shadow-2xl p-4 sm:p-5 space-y-3.5">
-              <div className="flex items-start gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-rose-950/70 border border-rose-500/50 text-rose-300 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-                </span>
-                <div className="space-y-1 min-w-0">
-                  <h3
-                    id="delete-account-dialog-title"
-                    className="text-sm font-bold text-white"
-                  >
-                    Delete Account &amp; Data?
-                  </h3>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    This permanently deletes your Firebase Auth user (<strong className="text-white">{userEmail}</strong>), removes any stored accountability record in Firestore, and clears your local session state. This cannot be undone.
-                  </p>
-                </div>
-              </div>
-
-              {deleteError && (
-                <div
-                  role="alert"
-                  className="bg-rose-950/60 border border-rose-500/50 rounded-lg px-3 py-2 text-xs text-rose-100"
-                >
-                  {deleteError}
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={deletingAccount}
-                  onClick={() => setConfirmDeleteOpen(false)}
-                  className="min-h-[38px] px-4 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={deletingAccount}
-                  onClick={() => {
-                    if (onDeleteAccount) {
-                      void onDeleteAccount();
-                    }
-                  }}
-                  className="min-h-[38px] px-4 rounded-lg bg-red-700 hover:bg-red-600 border border-red-500 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shadow-sm"
-                >
-                  {deletingAccount ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  )}
-                  <span>
-                    {deletingAccount ? 'Deleting Account...' : 'Confirm Delete Account & Data'}
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

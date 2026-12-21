@@ -205,7 +205,7 @@ html[data-theme="light"] [class*="text-slate-500"] {
   color: #64748b !important;
 }
 
-html[data-theme="light"] .text-white:not(.bg-blue-600):not(.bg-red-700):not(.bg-orange-700):not(.bg-orange-600):not(.bg-sky-700):not(.bg-violet-700):not(.bg-emerald-700):not([class*="from-blue-600"]) {
+html[data-theme="light"] .text-white:not(.bg-blue-600):not(.bg-red-700):not(.bg-rose-700):not(.bg-rose-600):not(.bg-orange-700):not(.bg-orange-600):not(.bg-sky-700):not(.bg-violet-700):not(.bg-emerald-700):not([class*="from-blue-600"]) {
   color: #0f172a !important;
 }
 

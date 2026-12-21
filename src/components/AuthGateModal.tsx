@@ -1,40 +1,31 @@
-import type { User } from 'firebase/auth';
-import {
-  FileText,
-  Loader2,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
-import { useState } from 'react';
+import { FileText, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { LOCAL_DISCLAIMER_VERSION } from '../lib/accountability';
 
 interface AuthGateModalProps {
   open: boolean;
-  authReady: boolean;
-  user: User | null;
   savingAck: boolean;
-  authError: string | null;
-  quotaUpgradeUrl: string | null;
   onAcknowledgeAndContinue: () => void | Promise<void>;
   onOpenFullDisclaimer: () => void;
 }
 
 export default function AuthGateModal({
   open,
-  authReady,
-  user,
   savingAck,
-  authError,
-  quotaUpgradeUrl,
   onAcknowledgeAndContinue,
   onOpenFullDisclaimer,
 }: AuthGateModalProps) {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (open) {
+      setAcceptedTerms(false);
+      setLocalError(null);
+    }
+  }, [open]);
 
-  const displayError = localError || authError;
+  if (!open) return null;
 
   return (
     <div
@@ -52,11 +43,11 @@ export default function AuthGateModal({
         <div className="px-4 sm:px-5 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span
-              aria-label="Risk Radar"
+              aria-label="GeoVigil"
               className="font-mono-tabular font-extrabold text-[11px] leading-[1.05] tracking-wide text-white bg-gradient-to-r from-blue-600 to-cyan-500 px-2.5 py-1 rounded-md shadow-sm flex flex-col items-center justify-center shrink-0"
             >
-              <span>Risk</span>
-              <span>Radar</span>
+              <span>Geo</span>
+              <span>Vigil</span>
             </span>
             <div className="min-w-0">
               <h1 id="auth-gate-title" className="text-sm sm:text-base font-bold text-white truncate">
@@ -76,21 +67,8 @@ export default function AuthGateModal({
         {/* Body */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
           <p id="auth-gate-desc" className="text-xs text-slate-300 leading-relaxed">
-            Confirm the quick-reference &amp; accountability terms below to enter Risk Radar immediately. Optional Google account linking is available inside the top-bar Account menu.
+            GeoVigil runs locally in your browser without user accounts or cloud databases. Confirm the quick-reference &amp; personal accountability terms below to enter the map.
           </p>
-
-          {authReady && user && (
-            <div className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <span className="block text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">
-                  Linked Google Account
-                </span>
-                <span className="block text-xs font-mono-tabular text-cyan-300 truncate">
-                  {user.email || user.displayName}
-                </span>
-              </div>
-            </div>
-          )}
 
           {/* Legal Accountability Summary */}
           <div className="bg-amber-950/25 border border-amber-500/40 rounded-xl p-3 space-y-2">
@@ -115,11 +93,13 @@ export default function AuthGateModal({
                 real-time emergencies, disaster response, or evacuation decisions.
               </li>
               <li>
-                <strong className="text-white">User Accountability:</strong> Developer (
-                <strong className="text-white">CLaw</strong>) &amp;{' '}
-                <strong className="text-white">QukLab.Studio</strong> assume no liability;{' '}
+                <strong className="text-white">Personal Accountability &amp; Privacy:</strong>{' '}
+                Developer (<strong className="text-white">CLaw</strong>) &amp;{' '}
+                <strong className="text-white">QukLab.Studio</strong> store no accounts or personal
+                data;{' '}
                 <strong className="text-amber-200">
-                  all accountability rests strictly with the user
+                  all accountability—including clearing your GPS/location traces via Exit App—rests
+                  strictly with you
                 </strong>
                 .
               </li>
@@ -146,27 +126,18 @@ export default function AuthGateModal({
               className="mt-0.5 w-4 h-4 accent-cyan-500 cursor-pointer shrink-0"
             />
             <span className="text-[11px] sm:text-xs text-slate-200 leading-snug">
-              I acknowledge that Risk Radar is a quick-reference tool only, accept full personal
-              accountability for its usage, and will consult local government authorities.
+              I acknowledge that GeoVigil is a quick-reference tool only, accept full personal
+              accountability for its usage and clearing any personal data traces upon exit, and will
+              consult local government authorities.
             </span>
           </label>
 
-          {displayError && (
+          {localError && (
             <div
               role="alert"
-              className="bg-rose-950/60 border border-rose-500/50 rounded-lg px-3 py-2 text-xs text-rose-100 space-y-1"
+              className="bg-rose-950/60 border border-rose-500/50 rounded-lg px-3 py-2 text-xs text-rose-100"
             >
-              <p>{displayError}</p>
-              {quotaUpgradeUrl && (
-                <a
-                  href={quotaUpgradeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block underline font-semibold text-amber-200 hover:text-white"
-                >
-                  Open Firebase Quota Details
-                </a>
-              )}
+              <p>{localError}</p>
             </div>
           )}
 

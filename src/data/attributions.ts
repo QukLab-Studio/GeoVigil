@@ -195,11 +195,11 @@ export const OPEN_SOURCE_TECH_STACK: AttributionEntry[] = [
     legitimacyNote: 'Locally bundled open fonts.',
   },
   {
-    name: 'Express & Google Firebase',
-    url: 'https://firebase.google.com/',
-    role: 'Server telemetry proxy, Auth & accountability storage',
-    license: 'MIT (Express) · Firebase Terms',
-    legitimacyNote: 'Authenticated disclaimer acknowledgment persistence.',
+    name: 'Express',
+    url: 'https://expressjs.com/',
+    role: 'Server telemetry proxy & local-only privacy architecture',
+    license: 'MIT',
+    legitimacyNote: 'Routes live public telemetry feeds without storing personal user accounts.',
   },
 ];
 

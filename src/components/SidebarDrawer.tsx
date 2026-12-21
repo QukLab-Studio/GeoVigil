@@ -6,7 +6,6 @@ import {
   Info,
   Loader2,
   LocateFixed,
-  LogOut,
   Mail,
   MapPin,
   Moon,
@@ -17,11 +16,9 @@ import {
   Sparkles,
   Sun,
   Type,
-  UserCheck,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { UserAccountabilityState } from '../lib/accountability';
 import { fetchTelemetryGeocode } from '../lib/telemetryClient';
 import type {
   CityHub,
@@ -78,9 +75,6 @@ interface SidebarDrawerProps {
   billboardSpeed: number;
   onChangeBillboardSpeed: (speed: number) => void;
   onOpenAbout: () => void;
-  userEmail?: string | null;
-  accountabilityRecord?: UserAccountabilityState | null;
-  onSignOut?: () => void;
 }
 
 function normalizeSearchText(raw: string): string {
@@ -166,9 +160,6 @@ export default function SidebarDrawer({
   billboardSpeed,
   onChangeBillboardSpeed,
   onOpenAbout,
-  userEmail,
-  accountabilityRecord,
-  onSignOut,
 }: SidebarDrawerProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [globalResults, setGlobalResults] = useState<GeocodeResult[]>([]);
@@ -361,7 +352,7 @@ export default function SidebarDrawer({
 
       <aside
         id="sidebarDrawer"
-        aria-label="Risk Radar Console Settings"
+        aria-label="GeoVigil Console Settings"
         aria-hidden={!open}
         className={`fixed top-0 bottom-0 left-0 w-full max-w-[375px] bg-slate-950/98 backdrop-blur-xl border-r border-slate-800 z-50 flex flex-col shadow-2xl transition-transform duration-200 ease-out select-text ${
           open ? 'translate-x-0' : '-translate-x-full pointer-events-none'
@@ -369,7 +360,7 @@ export default function SidebarDrawer({
       >
         <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
           <h2 className="text-sm font-bold text-white tracking-wide">
-            Risk Radar Settings &amp; Search
+            GeoVigil Settings &amp; Search
           </h2>
           <button
             ref={closeBtnRef}
@@ -1102,7 +1093,7 @@ export default function SidebarDrawer({
           {/* About App & Standard Liability Disclaimer Card */}
           <section className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2 pb-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-white">Risk Radar · &copy; QukLab.Studio</span>
+              <span className="text-xs font-bold text-white">GeoVigil · &copy; QukLab.Studio</span>
               <span className="text-[10px] font-mono-tabular text-cyan-300">By CLaw</span>
             </div>
             <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -1134,31 +1125,6 @@ export default function SidebarDrawer({
             <p className="text-[11px] text-amber-200/90 bg-amber-950/30 border border-amber-500/30 rounded-lg p-2 leading-relaxed">
               Quick reference tool only — not for real-time emergency situations. Developer assumes no liability; all accountability lies strictly with the user. Always consult local government authorities.
             </p>
-            {userEmail && (
-              <div className="bg-slate-950 border border-slate-800 rounded-lg p-2 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1 text-[10px] font-semibold text-emerald-300">
-                    <UserCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <span>
-                      {accountabilityRecord?.acknowledged ? 'Accountability Verified' : 'Signed In'}
-                    </span>
-                  </div>
-                  <div className="text-[11px] font-mono-tabular text-slate-200 truncate">
-                    {userEmail}
-                  </div>
-                </div>
-                {onSignOut && (
-                  <button
-                    type="button"
-                    onClick={onSignOut}
-                    className="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold text-slate-200 flex items-center gap-1 shrink-0 cursor-pointer"
-                  >
-                    <LogOut className="w-3 h-3" aria-hidden="true" />
-                    <span>Sign Out</span>
-                  </button>
-                )}
-              </div>
-            )}
             <button
               type="button"
               onClick={onOpenAbout}

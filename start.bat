@@ -1,12 +1,12 @@
 @echo off
 setlocal
-title Risk Radar - Local Server Launcher
+title GeoVigil - Local Server Launcher
 
 REM Always lock working directory to the folder containing start.bat
 cd /d "%~dp0"
 
 echo ===================================================
-echo     RISK RADAR - GLOBAL TELEMETRY SYSTEM
+echo      GEOVIGIL - GLOBAL TELEMETRY SYSTEM
 echo           Revision 1.0 by QukLab.Studio
 echo ===================================================
 echo.
@@ -22,7 +22,7 @@ echo "%cd%" | findstr /i "OneDrive" >nul
 if %errorlevel% equ 0 (
     echo [TIP] This folder is inside OneDrive: %cd%
     echo       If OneDrive shows sync errors or npm install is slow, extract the
-    echo       archive directly to C:\RiskRadar instead.
+    echo       archive directly to C:\GeoVigil instead.
     echo.
 )
 
@@ -48,9 +48,9 @@ if not exist "node_modules\" (
 )
 
 REM 5. Open default browser after a short delay and start local server
-echo [INFO] Launching Risk Radar server at http://localhost:3000 ...
+echo [INFO] Launching GeoVigil server at http://localhost:3000 ...
 echo [INFO] Your web browser will open automatically in 3 seconds.
-echo [INFO] Keep this window open while using Risk Radar. Press Ctrl+C to stop.
+echo [INFO] Keep this window open while using GeoVigil. Press Ctrl+C to stop.
 echo.
 start "" cmd /c "timeout /t 3 /nobreak >nul & start http://localhost:3000"
 
@@ -67,8 +67,8 @@ echo.
 echo How to extract properly in Windows 11:
 echo   1. Close this window and go back to your downloaded .zip file.
 echo   2. Right-click the .zip file and click "Extract All..." (do NOT click "Open").
-echo   3. Set the destination path to:  C:\RiskRadar
-echo   4. Click "Extract", open C:\RiskRadar, and double-click start.bat.
+echo   3. Set the destination path to:  C:\GeoVigil
+echo   4. Click "Extract", open C:\GeoVigil, and double-click start.bat.
 echo.
 pause
 exit /b 1
@@ -76,7 +76,7 @@ exit /b 1
 :NO_NODE
 echo [ERROR] Node.js is NOT detected on your computer!
 echo.
-echo Risk Radar requires Node.js (LTS edition) to run locally.
+echo GeoVigil requires Node.js (LTS edition) to run locally.
 echo Please download and install the free official Node.js installer:
 echo   https://nodejs.org/en/download
 echo.
@@ -92,7 +92,7 @@ echo.
 echo Common fixes on Windows 11:
 echo   1. Check your internet connection.
 echo   2. Move this folder to a short local path outside OneDrive, such as:
-echo      C:\RiskRadar
+echo      C:\GeoVigil
 echo      (Long folder names or OneDrive sync locks can interrupt npm install.)
 echo.
 pause
