@@ -16,9 +16,9 @@ import {
   Search,
   Sun,
 } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type PointerEvent, type TouchEvent } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FeedSourceStatus, ThemeMode, ViewMode } from '../types/radar';
+import { useViewportTooltip } from './ViewportTooltip';
 
 interface HeaderBarProps {
   sidebarOpen: boolean;
@@ -108,140 +108,7 @@ export default function HeaderBar({
   const [canScrollRight, setCanScrollRight] = useState(false);
   const [hasHorizontalOverflow, setHasHorizontalOverflow] = useState(false);
 
-  // Viewport-clamped tooltip state (prevents native title tips from overflowing screen edges)
-  const [tipState, setTipState] = useState<{ text: string; el: HTMLElement } | null>(null);
-  const [tipPos, setTipPos] = useState<{ left: number; top: number; ready: boolean }>({
-    left: 8,
-    top: 58,
-    ready: false,
-  });
-  const tooltipElRef = useRef<HTMLDivElement | null>(null);
-  const touchHoldTimerRef = useRef<number | null>(null);
-  const autoHideTimerRef = useRef<number | null>(null);
-
-  const clearTipTimers = useCallback(() => {
-    if (touchHoldTimerRef.current !== null) {
-      window.clearTimeout(touchHoldTimerRef.current);
-      touchHoldTimerRef.current = null;
-    }
-    if (autoHideTimerRef.current !== null) {
-      window.clearTimeout(autoHideTimerRef.current);
-      autoHideTimerRef.current = null;
-    }
-  }, []);
-
-  const hideTip = useCallback(() => {
-    clearTipTimers();
-    setTipState(null);
-  }, [clearTipTimers]);
-
-  const showTip = useCallback(
-    (el: HTMLElement, text: string, autoHideMs?: number) => {
-      clearTipTimers();
-      setTipPos((prev) => ({ ...prev, ready: false }));
-      setTipState({ text, el });
-      if (autoHideMs) {
-        autoHideTimerRef.current = window.setTimeout(() => {
-          setTipState(null);
-          autoHideTimerRef.current = null;
-        }, autoHideMs);
-      }
-    },
-    [clearTipTimers]
-  );
-
-  useEffect(() => {
-    return () => clearTipTimers();
-  }, [clearTipTimers]);
-
-  useLayoutEffect(() => {
-    if (!tipState || !tooltipElRef.current) return;
-    const margin = 8;
-    const vw = document.documentElement.clientWidth || window.innerWidth;
-    const vh = document.documentElement.clientHeight || window.innerHeight;
-    const anchorRect = tipState.el.getBoundingClientRect();
-    const tipRect = tooltipElRef.current.getBoundingClientRect();
-    const tipWidth = tipRect.width;
-    const tipHeight = tipRect.height;
-
-    const idealLeft = anchorRect.left + anchorRect.width / 2 - tipWidth / 2;
-    const clampedLeft = Math.max(
-      margin,
-      Math.min(Math.round(idealLeft), vw - tipWidth - margin)
-    );
-
-    let top = Math.round(anchorRect.bottom + 6);
-    if (top + tipHeight > vh - margin) {
-      top = Math.max(margin, Math.round(anchorRect.top - tipHeight - 6));
-    }
-
-    setTipPos({ left: clampedLeft, top, ready: true });
-  }, [tipState]);
-
-  useEffect(() => {
-    if (!tipState) return;
-    const onEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') hideTip();
-    };
-    const onDismiss = () => hideTip();
-    const onOutsidePointerDown = (e: globalThis.PointerEvent) => {
-      if (e.target instanceof Node && !tipState.el.contains(e.target)) {
-        hideTip();
-      }
-    };
-    window.addEventListener('keydown', onEscape);
-    window.addEventListener('resize', onDismiss);
-    window.addEventListener('scroll', onDismiss, true);
-    window.addEventListener('pointerdown', onOutsidePointerDown, true);
-    return () => {
-      window.removeEventListener('keydown', onEscape);
-      window.removeEventListener('resize', onDismiss);
-      window.removeEventListener('scroll', onDismiss, true);
-      window.removeEventListener('pointerdown', onOutsidePointerDown, true);
-    };
-  }, [tipState, hideTip]);
-
-  const tipHandlers = useCallback(
-    (text: string) => ({
-      onPointerEnter: (e: PointerEvent<HTMLElement>) => {
-        if (e.pointerType !== 'touch') {
-          showTip(e.currentTarget, text);
-        }
-      },
-      onPointerLeave: (e: PointerEvent<HTMLElement>) => {
-        if (e.pointerType !== 'touch') {
-          hideTip();
-        }
-      },
-      onTouchStart: (e: TouchEvent<HTMLElement>) => {
-        const target = e.currentTarget;
-        clearTipTimers();
-        touchHoldTimerRef.current = window.setTimeout(() => {
-          showTip(target, text, 2400);
-          touchHoldTimerRef.current = null;
-        }, 260);
-      },
-      onTouchEnd: () => {
-        if (touchHoldTimerRef.current !== null) {
-          window.clearTimeout(touchHoldTimerRef.current);
-          touchHoldTimerRef.current = null;
-        }
-      },
-      onTouchMove: () => clearTipTimers(),
-      onTouchCancel: () => hideTip(),
-      onFocus: (e: FocusEvent<HTMLElement>) => {
-        try {
-          if (e.currentTarget.matches(':focus-visible')) {
-            showTip(e.currentTarget, text);
-          }
-        } catch {
-          // Ignore selector errors in older environments
-        }
-      },
-      onBlur: () => hideTip(),
-    }),
-    [clearTipTimers, hideTip, showTip]
-  );
+  const { tipHandlers, hideTip, tooltipPortal } = useViewportTooltip();
 
   const syncToolbarArrows = useCallback(() => {
     const scrollEl = toolbarScrollRef.current;
@@ -325,12 +192,20 @@ export default function HeaderBar({
     const targetRect = targetItem.getBoundingClientRect();
     const delta = targetRect.left + targetRect.width / 2 - viewportCenterX;
 
-    const targetLeft =
+    let targetLeft =
       targetIdx === 0
         ? 0
         : targetIdx === items.length - 1
           ? maxScroll
           : Math.max(0, Math.min(maxScroll, Math.round(scrollEl.scrollLeft + delta)));
+
+    if (Math.abs(targetLeft - scrollEl.scrollLeft) < 16) {
+      const fallbackStep = Math.max(72, Math.round(scrollEl.clientWidth * 0.6));
+      targetLeft =
+        direction === 'left'
+          ? Math.max(0, Math.round(scrollEl.scrollLeft - fallbackStep))
+          : Math.min(maxScroll, Math.round(scrollEl.scrollLeft + fallbackStep));
+    }
 
     scrollEl.scrollTo({
       left: targetLeft,
@@ -355,23 +230,6 @@ export default function HeaderBar({
 
   const actionBtnBaseClass =
     'h-[34px] px-2 sm:px-2.5 rounded-lg border text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 lg:flex-1 lg:min-w-[76px] lg:max-w-[118px] snap-center lg:snap-none cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400 transition-colors';
-
-  const tooltipPortal =
-    tipState && typeof document !== 'undefined'
-      ? createPortal(
-          <div
-            ref={tooltipElRef}
-            role="tooltip"
-            style={{ left: tipPos.left, top: tipPos.top }}
-            className={`fixed z-[70] pointer-events-none max-w-[calc(100vw-16px)] px-2.5 py-1.5 rounded-lg bg-slate-950/95 border border-slate-700/90 text-slate-100 text-[11px] font-medium leading-snug text-center shadow-xl backdrop-blur-md transition-opacity duration-100 ${
-              tipPos.ready ? 'opacity-100' : 'opacity-0'
-            }`}
-          >
-            {tipState.text}
-          </div>,
-          document.body
-        )
-      : null;
 
   return (
     <>
@@ -437,7 +295,7 @@ export default function HeaderBar({
             <div
               ref={toolbarTrackRef}
               className={`relative flex items-center gap-1.5 w-max mx-auto lg:w-full lg:max-w-[920px] lg:justify-between xl:gap-2 ${
-                hasHorizontalOverflow ? 'px-[calc(50%-46px)] lg:px-0' : ''
+                hasHorizontalOverflow ? 'px-[calc(50%-46px)] sm:px-1 lg:px-0' : ''
               }`}
             >
               <div
@@ -493,19 +351,30 @@ export default function HeaderBar({
                 onClick={(e) => {
                   hideTip();
                   centerToolbarItem(e.currentTarget);
-                  onToggleMapSearch();
+                  onSeeAllCountries();
                 }}
-                aria-pressed={mapSearchOpen}
-                aria-label="Toggle pop-out city search dialogue"
-                {...tipHandlers('Open pop-out city and location search')}
-                className={`${actionBtnBaseClass} ${
-                  mapSearchOpen
-                    ? 'bg-blue-600/25 border-blue-500/60 text-sky-200'
-                    : 'bg-slate-900 border-slate-800 text-slate-200 hover:text-white hover:border-cyan-500/60 hover:bg-slate-800'
-                }`}
+                aria-label="Fit all countries and monitored hubs in view"
+                {...tipHandlers('Fit all countries and monitored hubs in view')}
+                className={`${actionBtnBaseClass} bg-slate-900 border-slate-800 text-slate-200 hover:text-white hover:border-blue-500/60 hover:bg-slate-800`}
               >
-                <Search className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
-                <span>Search</span>
+                <Globe2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+                <span className="sm:hidden">All</span>
+                <span className="hidden sm:inline">See All</span>
+              </button>
+
+              <button
+                type="button"
+                data-toolbar-item="true"
+                onClick={(e) => {
+                  hideTip();
+                  centerToolbarItem(e.currentTarget);
+                  onCenterMap();
+                }}
+                {...tipHandlers('Center map on selected focus coordinates')}
+                className={`${actionBtnBaseClass} bg-slate-900 border-slate-800 text-slate-200 hover:text-white hover:border-blue-500/60 hover:bg-slate-800`}
+              >
+                <Compass className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+                <span>Center</span>
               </button>
 
               <button
@@ -522,8 +391,28 @@ export default function HeaderBar({
                 className={`${actionBtnBaseClass} bg-emerald-600/20 border-emerald-500/50 text-emerald-200 hover:text-white hover:bg-emerald-600/35 disabled:opacity-60`}
               >
                 <LocateFixed className={`w-3.5 h-3.5 shrink-0 ${locatingUser ? 'animate-spin' : ''}`} aria-hidden="true" />
-                <span className="sm:hidden">{locatingUser ? 'Find...' : 'Locate'}</span>
-                <span className="hidden sm:inline">{locatingUser ? 'Finding...' : 'Find Me'}</span>
+                <span>{locatingUser ? 'Finding...' : 'Find Me'}</span>
+              </button>
+
+              <button
+                type="button"
+                data-toolbar-item="true"
+                onClick={(e) => {
+                  hideTip();
+                  centerToolbarItem(e.currentTarget);
+                  onToggleMapSearch();
+                }}
+                aria-pressed={mapSearchOpen}
+                aria-label="Toggle pop-out city search dialogue"
+                {...tipHandlers('Open pop-out city and location search')}
+                className={`${actionBtnBaseClass} ${
+                  mapSearchOpen
+                    ? 'bg-blue-600/25 border-blue-500/60 text-sky-200'
+                    : 'bg-slate-900 border-slate-800 text-slate-200 hover:text-white hover:border-cyan-500/60 hover:bg-slate-800'
+                }`}
+              >
+                <Search className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+                <span>Search</span>
               </button>
 
               <button
@@ -553,23 +442,6 @@ export default function HeaderBar({
                 onClick={(e) => {
                   hideTip();
                   centerToolbarItem(e.currentTarget);
-                  onSeeAllCountries();
-                }}
-                aria-label="Fit all countries and monitored hubs in view"
-                {...tipHandlers('Fit all countries and monitored hubs in view')}
-                className={`${actionBtnBaseClass} bg-slate-900 border-slate-800 text-slate-200 hover:text-white hover:border-blue-500/60 hover:bg-slate-800`}
-              >
-                <Globe2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
-                <span className="sm:hidden">All</span>
-                <span className="hidden sm:inline">See All</span>
-              </button>
-
-              <button
-                type="button"
-                data-toolbar-item="true"
-                onClick={(e) => {
-                  hideTip();
-                  centerToolbarItem(e.currentTarget);
                   onResetApp();
                 }}
                 aria-label="Reset app to default world overview"
@@ -578,21 +450,6 @@ export default function HeaderBar({
               >
                 <RotateCcw className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
                 <span>Reset</span>
-              </button>
-
-              <button
-                type="button"
-                data-toolbar-item="true"
-                onClick={(e) => {
-                  hideTip();
-                  centerToolbarItem(e.currentTarget);
-                  onCenterMap();
-                }}
-                {...tipHandlers('Center map on selected focus coordinates')}
-                className={`${actionBtnBaseClass} bg-slate-900 border-slate-800 text-slate-200 hover:text-white hover:border-blue-500/60 hover:bg-slate-800`}
-              >
-                <Compass className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
-                <span>Center</span>
               </button>
             </div>
           </div>

@@ -257,7 +257,7 @@ export default function MeteorologistPanel(props: MeteorologistPanelProps) {
   return (
     <section
       aria-label="Meteorologist Desk"
-      className="hidden md:flex flex-col shrink-0 bg-slate-950/96 border-t border-slate-800 z-20 shadow-[0_-10px_28px_rgba(0,0,0,0.45)]"
+      className="flex flex-col shrink-0 bg-slate-950/96 border-t border-slate-800 z-20 shadow-[0_-10px_28px_rgba(0,0,0,0.45)]"
     >
       <button
         type="button"

@@ -10,6 +10,7 @@ import {
   Ruler,
 } from 'lucide-react';
 import type { HazardEvent, RadiusState } from '../types/radar';
+import { useViewportTooltip } from './ViewportTooltip';
 
 interface TacticalRadarProps {
   probeCoords: { lat: number; lng: number; label: string } | null;
@@ -56,9 +57,11 @@ export function TacticalRadarLensContent({
 }: TacticalRadarProps) {
   const nearest = nearbyThreats[0] ?? null;
   const isRulerOn = rulerActive || hasRulerMeasurement;
+  const { tipHandlers, hideTip, tooltipPortal } = useViewportTooltip();
 
   return (
-    <div className={compact ? 'space-y-1.5' : 'space-y-2'}>
+    <>
+      <div className={compact ? 'space-y-1.5' : 'space-y-2'}>
       {/* Header + Live Coordinates */}
       {!compact ? (
         <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800/90">
@@ -75,8 +78,11 @@ export function TacticalRadarLensContent({
             {onMinimizeClick && (
               <button
                 type="button"
-                onClick={onMinimizeClick}
-                title="Minimize Radar Lens"
+                onClick={() => {
+                  hideTip();
+                  onMinimizeClick();
+                }}
+                {...tipHandlers('Minimize Radar Lens')}
                 aria-label="Minimize Radar Lens HUD"
                 className="w-6 h-6 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
               >
@@ -102,9 +108,12 @@ export function TacticalRadarLensContent({
       <div className="grid grid-cols-6 gap-1">
         <button
           type="button"
-          onClick={onLocateMe}
+          onClick={() => {
+            hideTip();
+            onLocateMe();
+          }}
           disabled={locatingUser}
-          title="Find & zoom to my position"
+          {...tipHandlers('Find & zoom to my position')}
           aria-label="Find my position"
           className="min-h-[38px] md:min-h-[34px] px-1 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/50 hover:bg-emerald-600/35 disabled:opacity-60 text-[10px] font-semibold text-emerald-200 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400"
         >
@@ -114,8 +123,11 @@ export function TacticalRadarLensContent({
 
         <button
           type="button"
-          onClick={onCenterFocus}
-          title="Center Focus on Active Target"
+          onClick={() => {
+            hideTip();
+            onCenterFocus();
+          }}
+          {...tipHandlers('Center Focus on Active Target')}
           className="min-h-[38px] md:min-h-[34px] px-1 py-1 rounded-lg bg-slate-900 border border-slate-700/90 hover:border-blue-500 hover:bg-slate-800 text-[10px] font-semibold text-slate-100 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400"
         >
           <Crosshair className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
@@ -124,8 +136,11 @@ export function TacticalRadarLensContent({
 
         <button
           type="button"
-          onClick={onSeeAll}
-          title="Fit Global Overview"
+          onClick={() => {
+            hideTip();
+            onSeeAll();
+          }}
+          {...tipHandlers('Fit Global Overview')}
           className="min-h-[38px] md:min-h-[34px] px-1 py-1 rounded-lg bg-slate-900 border border-slate-700/90 hover:border-blue-500 hover:bg-slate-800 text-[10px] font-semibold text-slate-100 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400"
         >
           <Globe2 className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
@@ -134,9 +149,12 @@ export function TacticalRadarLensContent({
 
         <button
           type="button"
-          onClick={onToggleRuler}
+          onClick={() => {
+            hideTip();
+            onToggleRuler();
+          }}
           aria-pressed={isRulerOn}
-          title="Measure Distance A to B"
+          {...tipHandlers('Measure Distance A to B')}
           className={`min-h-[38px] md:min-h-[34px] px-1 py-1 rounded-lg border text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400 ${
             isRulerOn
               ? 'bg-amber-500/25 border-amber-400 text-amber-200'
@@ -149,8 +167,11 @@ export function TacticalRadarLensContent({
 
         <button
           type="button"
-          onClick={onZoomIn}
-          title="Zoom In"
+          onClick={() => {
+            hideTip();
+            onZoomIn();
+          }}
+          {...tipHandlers('Zoom In')}
           aria-label="Zoom In"
           className="min-h-[38px] md:min-h-[34px] px-1 py-1 rounded-lg bg-slate-900 border border-slate-700/90 hover:border-blue-500 hover:bg-slate-800 text-[10px] font-semibold text-slate-100 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400"
         >
@@ -160,8 +181,11 @@ export function TacticalRadarLensContent({
 
         <button
           type="button"
-          onClick={onZoomOut}
-          title="Zoom Out"
+          onClick={() => {
+            hideTip();
+            onZoomOut();
+          }}
+          {...tipHandlers('Zoom Out')}
           aria-label="Zoom Out"
           className="min-h-[38px] md:min-h-[34px] px-1 py-1 rounded-lg bg-slate-900 border border-slate-700/90 hover:border-blue-500 hover:bg-slate-800 text-[10px] font-semibold text-slate-100 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400"
         >
@@ -236,9 +260,12 @@ export function TacticalRadarLensContent({
           ) : nearest ? (
             <button
               type="button"
-              onClick={() => onSelectHazard(nearest)}
+              onClick={() => {
+                hideTip();
+                onSelectHazard(nearest);
+              }}
               className="text-rose-400 hover:text-rose-300 font-semibold underline decoration-rose-400/50 underline-offset-2 cursor-pointer truncate"
-              title={`Inspect ${nearest.title} (${Math.round(nearest.distanceKm)} km)`}
+              {...tipHandlers(`Inspect ${nearest.title} (${Math.round(nearest.distanceKm)} km)`)}
             >
               {nearbyThreats.length} active alert{nearbyThreats.length > 1 ? 's' : ''}
             </button>
@@ -247,7 +274,9 @@ export function TacticalRadarLensContent({
           )}
         </span>
       </div>
-    </div>
+      </div>
+      {tooltipPortal}
+    </>
   );
 }
 
@@ -258,51 +287,62 @@ export default function TacticalRadarHud({
   embedded = false,
   ...props
 }: TacticalRadarHudProps) {
+  const { tipHandlers, hideTip, tooltipPortal } = useViewportTooltip();
+
   if (minimized) {
     return (
-      <section
-        aria-label="Tactical Radar Lens HUD (Minimized)"
-        className={`pointer-events-auto hidden md:flex items-center gap-1.5 bg-slate-950/92 backdrop-blur-md border border-slate-800 hover:border-cyan-500/50 rounded-xl px-2.5 py-1.5 shadow-xl transition-colors ${
-          embedded ? '' : 'absolute top-3.5 right-3.5 z-20'
-        }`}
-      >
-        <button
-          type="button"
-          onClick={onToggleMinimize}
-          aria-expanded={false}
-          title="Expand Radar Lens"
-          className="flex items-center gap-1.5 text-xs font-semibold text-slate-100 hover:text-white cursor-pointer"
+      <>
+        <section
+          aria-label="Tactical Radar Lens HUD (Minimized)"
+          className={`pointer-events-auto items-center gap-1.5 bg-slate-950/92 backdrop-blur-md border border-slate-800 hover:border-cyan-500/50 rounded-xl px-2.5 py-1.5 shadow-xl transition-colors shrink-0 ${
+            embedded ? 'flex' : 'hidden xl:flex absolute top-3.5 right-3.5 z-20'
+          }`}
         >
-          <Radar className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
-          <span>Lens</span>
-          <span className="font-mono-tabular text-[11px] text-cyan-300">
-            {props.probeCoords
-              ? `${props.probeCoords.lat.toFixed(1)}, ${props.probeCoords.lng.toFixed(1)}`
-              : 'World'}
-          </span>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-300" aria-hidden="true" />
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              hideTip();
+              onToggleMinimize();
+            }}
+            aria-expanded={false}
+            {...tipHandlers('Expand Radar Lens')}
+            className="flex items-center gap-1.5 text-xs font-semibold text-slate-100 hover:text-white cursor-pointer"
+          >
+            <Radar className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
+            <span>Lens</span>
+            <span className="font-mono-tabular text-[11px] text-cyan-300">
+              {props.probeCoords
+                ? `${props.probeCoords.lat.toFixed(1)}, ${props.probeCoords.lng.toFixed(1)}`
+                : 'World'}
+            </span>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-300" aria-hidden="true" />
+          </button>
 
-        <button
-          type="button"
-          onClick={props.onLocateMe}
-          disabled={props.locatingUser}
-          title="Find & zoom to my position"
-          aria-label="Find my position"
-          className="px-2 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/50 hover:bg-emerald-600/35 text-emerald-200 text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
-        >
-          <LocateFixed className={`w-3.5 h-3.5 ${props.locatingUser ? 'animate-spin' : ''}`} aria-hidden="true" />
-          <span>{props.locatingUser ? 'Finding...' : 'Find Me'}</span>
-        </button>
-      </section>
+          <button
+            type="button"
+            onClick={() => {
+              hideTip();
+              props.onLocateMe();
+            }}
+            disabled={props.locatingUser}
+            {...tipHandlers('Find & zoom to my position')}
+            aria-label="Find my position"
+            className="px-2 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/50 hover:bg-emerald-600/35 text-emerald-200 text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
+          >
+            <LocateFixed className={`w-3.5 h-3.5 ${props.locatingUser ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>{props.locatingUser ? 'Finding...' : 'Find Me'}</span>
+          </button>
+        </section>
+        {tooltipPortal}
+      </>
     );
   }
 
   return (
     <section
       aria-label="Tactical Radar Lens HUD"
-      className={`pointer-events-auto hidden md:flex flex-col w-[288px] bg-slate-950/92 backdrop-blur-md border border-slate-800 hover:border-blue-500/50 rounded-xl p-3 shadow-2xl transition-colors shrink-0 ${
-        embedded ? '' : 'absolute top-3.5 right-3.5 z-20'
+      className={`pointer-events-auto flex-col w-[288px] bg-slate-950/92 backdrop-blur-md border border-slate-800 hover:border-blue-500/50 rounded-xl p-3 shadow-2xl transition-colors shrink-0 ${
+        embedded ? 'flex' : 'hidden xl:flex absolute top-3.5 right-3.5 z-20'
       }`}
     >
       <TacticalRadarLensContent {...props} onMinimizeClick={onToggleMinimize} />

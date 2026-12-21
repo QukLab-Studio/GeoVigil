@@ -55,10 +55,10 @@ export default function LocationPromptModal({
         aria-modal="true"
         aria-labelledby="location-consent-title"
         aria-describedby="location-consent-desc"
-        className="w-full max-w-[445px] bg-slate-950 border border-slate-700/90 rounded-2xl shadow-2xl overflow-hidden select-text"
+        className="w-full max-w-[445px] max-h-[92dvh] flex flex-col bg-slate-950 border border-slate-700/90 rounded-2xl shadow-2xl overflow-hidden select-text"
       >
         {/* Dialog Header */}
-        <div className="px-4 sm:px-5 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2.5">
+        <div className="px-4 sm:px-5 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-lg bg-emerald-600/20 border border-emerald-500/50 text-emerald-300 flex items-center justify-center shrink-0">
               <LocateFixed className="w-4 h-4" aria-hidden="true" />
@@ -82,7 +82,7 @@ export default function LocationPromptModal({
         </div>
 
         {/* Dialog Body */}
-        <div className="p-4 sm:p-5 space-y-3.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
           <p id="location-consent-desc">
             {isStartup
               ? 'GeoVigil is showing the full global overview. Allow a one-time location lookup to zoom in to live local weather, air quality, and nearby hazards?'
@@ -114,7 +114,7 @@ export default function LocationPromptModal({
         </div>
 
         {/* Dialog Actions */}
-        <div className="px-4 sm:px-5 py-3 bg-slate-900/90 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="px-4 sm:px-5 py-3 bg-slate-900/90 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-2 shrink-0">
           <button
             type="button"
             onClick={onDismiss}

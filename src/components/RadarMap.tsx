@@ -1434,8 +1434,8 @@ function MapLibreDeckViewport({
           role="tooltip"
           className="absolute z-30 pointer-events-none px-2.5 py-1 rounded-md bg-slate-950/92 border border-cyan-500/50 shadow-lg text-[11px] text-slate-100 flex items-center gap-1.5 whitespace-nowrap"
           style={{
-            left: Math.min(hoveredSettlement.x + 14, (containerRef.current?.clientWidth ?? 400) - 180),
-            top: Math.max(12, hoveredSettlement.y - 34),
+            left: Math.max(8, Math.min(hoveredSettlement.x + 14, (containerRef.current?.clientWidth ?? 400) - 200)),
+            top: Math.max(54, hoveredSettlement.y - 34),
           }}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" aria-hidden="true" />
@@ -1451,8 +1451,8 @@ function MapLibreDeckViewport({
           role="tooltip"
           className="absolute z-30 pointer-events-none max-w-xs px-3 py-2 rounded-lg bg-slate-950/95 border border-slate-700 shadow-xl text-xs text-slate-100"
           style={{
-            left: Math.min(hoverInfo.x + 12, (containerRef.current?.clientWidth ?? 400) - 240),
-            top: Math.max(12, hoverInfo.y - 68),
+            left: Math.max(8, Math.min(hoverInfo.x + 12, (containerRef.current?.clientWidth ?? 400) - 248)),
+            top: Math.max(54, hoverInfo.y - 68),
           }}
         >
           <div className="font-semibold text-white truncate">

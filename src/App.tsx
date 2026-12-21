@@ -119,8 +119,22 @@ function formatDeviceLocalClock(ms: number): string {
   }
 }
 
+function detectCompactLayout(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.innerWidth < 1280) return true;
+  if (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches &&
+    window.innerWidth <= 1400
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export default function App() {
   const [initialPrefs] = useState<StoredUiPrefs>(() => loadUiPrefs());
+  const [compactLayout, setCompactLayout] = useState<boolean>(() => detectCompactLayout());
 
   const [fontSize, setFontSize] = useState<FontScale>(() => initialPrefs.fontSize ?? 'md');
   const [fontFamily, setFontFamily] = useState<FontFamilyChoice>(
@@ -196,6 +210,7 @@ export default function App() {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [resetNonce, setResetNonce] = useState(0);
+  const [legendCollapseNonce, setLegendCollapseNonce] = useState(0);
   const [mapSearchOpen, setMapSearchOpen] = useState(false);
   const [mapSearchNonce, setMapSearchNonce] = useState(0);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -219,6 +234,25 @@ export default function App() {
 
   const commandIdRef = useRef(1);
   const [mapCommand, setMapCommand] = useState<MapActionCommand | null>(null);
+
+  useEffect(() => {
+    const syncLayout = () => {
+      setCompactLayout(detectCompactLayout());
+    };
+    syncLayout();
+    window.addEventListener('resize', syncLayout);
+    const coarseMql =
+      typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null;
+    if (coarseMql?.addEventListener) {
+      coarseMql.addEventListener('change', syncLayout);
+    }
+    return () => {
+      window.removeEventListener('resize', syncLayout);
+      if (coarseMql?.removeEventListener) {
+        coarseMql.removeEventListener('change', syncLayout);
+      }
+    };
+  }, []);
 
   const sendMapCommand = useCallback((cmd: Omit<MapActionCommand, 'id'>) => {
     commandIdRef.current += 1;
@@ -434,7 +468,7 @@ export default function App() {
       setIsCustomProbe(false);
       setMapSearchOpen(false);
       sendMapCommand({ type: 'focus', lat: city.lat, lng: city.lng });
-      if (window.innerWidth < 768) {
+      if (detectCompactLayout()) {
         setSidebarOpen(false);
         setMobileSheet('none');
       }
@@ -459,7 +493,7 @@ export default function App() {
         lng: place.lng,
         zoom: viewMode === '3D' ? 4.2 : 10,
       });
-      if (window.innerWidth < 768) {
+      if (detectCompactLayout()) {
         setSidebarOpen(false);
         setMobileSheet('none');
       }
@@ -497,7 +531,7 @@ export default function App() {
         setIsCustomProbe(true);
       }
       setMapSearchOpen(false);
-      if (window.innerWidth < 768) {
+      if (detectCompactLayout()) {
         setSidebarOpen(false);
         setMobileSheet('none');
       }
@@ -580,7 +614,7 @@ export default function App() {
         });
       }
 
-      if (window.innerWidth < 768) {
+      if (detectCompactLayout()) {
         setSidebarOpen(false);
         setMobileSheet('none');
       }
@@ -660,13 +694,14 @@ export default function App() {
 
   // Distance Ruler A->B state transitions (Left-click cancels once placed)
   const handleToggleRuler = useCallback(() => {
+    setMapSearchOpen(false);
     setRuler((prev) => {
       if (prev.active || prev.pointA || prev.pointB) {
         return { active: false, pointA: null, pointB: null };
       }
       return { active: true, pointA: null, pointB: null };
     });
-    if (window.innerWidth < 768) {
+    if (detectCompactLayout()) {
       setMobileSheet('none');
     }
   }, []);
@@ -771,7 +806,7 @@ export default function App() {
         lng: hazard.lng,
         zoom: viewMode === '3D' ? 4.8 : 8.5,
       });
-      if (window.innerWidth < 768) {
+      if (detectCompactLayout()) {
         setSidebarOpen(false);
         setMobileSheet('none');
       }
@@ -791,8 +826,10 @@ export default function App() {
       const next = !prev;
       if (next) {
         setMapSearchNonce((n) => n + 1);
-        if (window.innerWidth < 768) {
+        setSidebarOpen(false);
+        if (detectCompactLayout()) {
           setMobileSheet('none');
+          setLegendCollapseNonce((n) => n + 1);
         }
       }
       return next;
@@ -854,7 +891,18 @@ export default function App() {
     <div className="app-shell-root h-[100dvh] w-full flex flex-col bg-[#070a12] text-slate-100 overflow-hidden select-none">
       <HeaderBar
         sidebarOpen={sidebarOpen}
-        onToggleSidebar={() => setSidebarOpen((o) => !o)}
+        onToggleSidebar={() =>
+          setSidebarOpen((o) => {
+            const next = !o;
+            if (next) {
+              setMapSearchOpen(false);
+              if (detectCompactLayout()) {
+                setMobileSheet('none');
+              }
+            }
+            return next;
+          })
+        }
         viewMode={viewMode}
         onChangeViewMode={(mode) => setViewMode(mode)}
         onSeeAllCountries={handleSeeAllCountries}
@@ -906,171 +954,201 @@ export default function App() {
             onVisibleCitiesChange={setVisibleCityNames}
           />
 
-          <CitiesInViewRibbon
-            visibleCityNames={visibleCityNames}
-            currentCity={currentCity}
-            hazards={visibleHazards}
-            calibratedTimeOffsetMs={effectiveOffsetMs}
-            onSelectCity={handleSelectCity}
-            scrollSpeed={billboardSpeed}
-            onChangeScrollSpeed={(s) => setBillboardSpeed(Math.max(1, Math.min(15, s)))}
-            hudMinimized={hudMinimized}
-          />
+          {/* Non-overlapping Top Map Overlay Architecture */}
+          <div className="pointer-events-none absolute top-2 inset-x-2 bottom-2 xl:top-3.5 xl:inset-x-3.5 xl:bottom-3.5 z-30 flex flex-col gap-1.5 min-w-0">
+            <div className="flex items-start gap-2.5 min-w-0 max-h-full">
+              <div className="flex-1 min-w-0">
+                <CitiesInViewRibbon
+                  visibleCityNames={visibleCityNames}
+                  currentCity={currentCity}
+                  hazards={visibleHazards}
+                  calibratedTimeOffsetMs={effectiveOffsetMs}
+                  onSelectCity={handleSelectCity}
+                  scrollSpeed={billboardSpeed}
+                  onChangeScrollSpeed={(s) => setBillboardSpeed(Math.max(1, Math.min(15, s)))}
+                />
+              </div>
 
-          {/* Desktop Right-Side Rail: Radar Lens HUD + Collapsible Disaster Legend */}
-          <div className="hidden md:flex flex-col items-end gap-2 absolute top-3.5 right-3.5 z-30 pointer-events-none max-h-[calc(100%-122px)] overflow-y-auto no-scrollbar">
-            <TacticalRadarHud
-              embedded
-              minimized={hudMinimized}
-              onToggleMinimize={() => setHudMinimized((m) => !m)}
-              probeCoords={probeCoords}
-              activeRadius={activeRadius}
-              onToggleRadius={handleToggleRadius}
-              onCenterFocus={handleCenterFocus}
-              onSeeAll={handleSeeAllCountries}
-              onZoomIn={() => sendMapCommand({ type: 'zoomIn' })}
-              onZoomOut={() => sendMapCommand({ type: 'zoomOut' })}
-              onLocateMe={handleRequestLocateMe}
-              locatingUser={locatingUser}
-              rulerActive={ruler.active}
-              hasRulerMeasurement={Boolean(ruler.pointA && ruler.pointB)}
-              onToggleRuler={handleToggleRuler}
-              nearbyThreats={nearby50Km}
-              onSelectHazard={(hazard) => setSelectedHazard(hazard)}
-            />
+              {/* Desktop Web Right-Side Rail: Radar Lens HUD + Collapsible Disaster Legend */}
+              {!compactLayout && (
+                <div className="flex flex-col items-end gap-2 shrink-0 max-h-full overflow-y-auto no-scrollbar pointer-events-none">
+                  <TacticalRadarHud
+                    embedded
+                    minimized={hudMinimized}
+                    onToggleMinimize={() => setHudMinimized((m) => !m)}
+                    probeCoords={probeCoords}
+                    activeRadius={activeRadius}
+                    onToggleRadius={handleToggleRadius}
+                    onCenterFocus={handleCenterFocus}
+                    onSeeAll={handleSeeAllCountries}
+                    onZoomIn={() => sendMapCommand({ type: 'zoomIn' })}
+                    onZoomOut={() => sendMapCommand({ type: 'zoomOut' })}
+                    onLocateMe={handleRequestLocateMe}
+                    locatingUser={locatingUser}
+                    rulerActive={ruler.active}
+                    hasRulerMeasurement={Boolean(ruler.pointA && ruler.pointB)}
+                    onToggleRuler={handleToggleRuler}
+                    nearbyThreats={nearby50Km}
+                    onSelectHazard={(hazard) => setSelectedHazard(hazard)}
+                  />
 
-            <DisasterLegend
-              layers={layers}
-              onToggleLayer={handleToggleLayer}
-              hazards={hazards}
-              onSelectHazard={(hazard) => setSelectedHazard(hazard)}
-              onFocusHazardLocation={handleFocusHazardLocation}
-              defaultExpanded={false}
-              resetNonce={resetNonce}
-            />
+                  <DisasterLegend
+                    layers={layers}
+                    onToggleLayer={handleToggleLayer}
+                    hazards={hazards}
+                    onSelectHazard={(hazard) => setSelectedHazard(hazard)}
+                    onFocusHazardLocation={handleFocusHazardLocation}
+                    defaultExpanded={false}
+                    resetNonce={resetNonce}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Mobile & Tablet (Portrait/Landscape) Collapsible Disaster Legend */}
+            {compactLayout && (
+              <div className="flex-1 min-h-0 flex justify-end items-start pointer-events-none">
+                <DisasterLegend
+                  layers={layers}
+                  onToggleLayer={handleToggleLayer}
+                  hazards={hazards}
+                  onSelectHazard={(hazard) => setSelectedHazard(hazard)}
+                  onFocusHazardLocation={handleFocusHazardLocation}
+                  defaultExpanded={false}
+                  compactMobile={true}
+                  resetNonce={resetNonce}
+                  collapseSignal={legendCollapseNonce}
+                  onExpandChange={(expanded) => {
+                    if (expanded) {
+                      setMapSearchOpen(false);
+                      setMobileSheet('none');
+                    }
+                  }}
+                />
+              </div>
+            )}
           </div>
 
-          {/* Mobile Right-Side Collapsible Disaster Legend */}
-          <div className="md:hidden absolute top-[54px] right-2 z-30 pointer-events-none">
-            <DisasterLegend
-              layers={layers}
-              onToggleLayer={handleToggleLayer}
-              hazards={hazards}
-              onSelectHazard={(hazard) => setSelectedHazard(hazard)}
-              onFocusHazardLocation={handleFocusHazardLocation}
-              defaultExpanded={false}
-              compactMobile={true}
-              resetNonce={resetNonce}
-            />
-          </div>
-
-          {/* Floating Main Map City Search Box (opens after every See All press) */}
+          {/* Floating Main Map City Search Box (opens only when Search is toggled) */}
           <MapCitySearchBox
             open={mapSearchOpen}
             focusNonce={mapSearchNonce}
             hazards={visibleHazards}
             calibratedTimeOffsetMs={effectiveOffsetMs}
+            compactLayout={compactLayout}
             onClose={() => setMapSearchOpen(false)}
             onSelectCity={handleSelectCity}
             onSelectGlobalPlace={handleSelectGlobalPlace}
           />
 
-          {/* Distance Ruler A->B Live Readout Banner */}
-          {(ruler.active || ruler.pointA || ruler.pointB) && (
+          {/* Non-overlapping Status Banners (Distance Ruler, Location Notice, Feed Sync Warning) */}
+          {(ruler.active || ruler.pointA || ruler.pointB || locationNotice || hazardsError) && (
             <div
-              role="status"
-              className="absolute top-12 sm:top-16 left-1/2 -translate-x-1/2 z-30 max-w-[94%] px-3 py-1.5 rounded-lg bg-slate-950/95 border border-amber-500/70 text-xs font-mono-tabular text-amber-100 shadow-xl backdrop-blur-md flex items-center gap-2.5"
-            >
-              <Ruler className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
-              {rulerSummary ? (
-                <span className="truncate">
-                  <strong className="text-amber-300">
-                    {rulerSummary.km.toFixed(1)} km
-                  </strong>{' '}
-                  · {rulerSummary.mi.toFixed(1)} mi · {rulerSummary.nm.toFixed(1)} nm ({rulerSummary.bearingText}) · Left-click map to cancel
-                </span>
-              ) : ruler.pointA ? (
-                <span className="truncate">
-                  Point A set · Left-click map for Point B
-                </span>
-              ) : (
-                <span className="truncate">
-                  Ruler Active · Left-click map to place Point A
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={handleCancelRuler}
-                aria-label="Cancel distance ruler"
-                className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-[10px] font-semibold cursor-pointer shrink-0"
-              >
-                Cancel
-              </button>
-            </div>
-          )}
-
-          {locationNotice && (
-            <div
-              role="status"
-              className={`absolute ${
-                ruler.active || ruler.pointA || ruler.pointB ? 'top-24 sm:top-28' : 'top-12 sm:top-16'
-              } left-1/2 -translate-x-1/2 z-30 max-w-sm px-3 py-1.5 rounded-lg border text-xs flex items-center gap-2 shadow-xl backdrop-blur-md ${
-                locationNotice.tone === 'ok'
-                  ? 'bg-emerald-950/90 border-emerald-500/50 text-emerald-100'
-                  : 'bg-rose-950/90 border-rose-500/50 text-rose-100'
+              className={`pointer-events-none absolute z-30 flex flex-col gap-1.5 ${
+                compactLayout
+                  ? 'top-[94px] inset-x-2 items-center sm:top-[56px] sm:left-3 sm:right-[156px] sm:items-start'
+                  : 'top-[62px] left-3.5 right-[325px] items-start'
               }`}
             >
-              <LocateFixed className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{locationNotice.text}</span>
-              <button
-                type="button"
-                onClick={() => setLocationNotice(null)}
-                aria-label="Dismiss location notice"
-                className="text-slate-300 hover:text-white cursor-pointer shrink-0"
-              >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          )}
+              {(ruler.active || ruler.pointA || ruler.pointB) && (
+                <div
+                  role="status"
+                  className="pointer-events-auto max-w-full px-3 py-1.5 rounded-lg bg-slate-950/95 border border-amber-500/70 text-xs font-mono-tabular text-amber-100 shadow-xl backdrop-blur-md flex items-center gap-2.5"
+                >
+                  <Ruler className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                  {rulerSummary ? (
+                    <span className="truncate">
+                      <strong className="text-amber-300">
+                        {rulerSummary.km.toFixed(1)} km
+                      </strong>{' '}
+                      · {rulerSummary.mi.toFixed(1)} mi · {rulerSummary.nm.toFixed(1)} nm ({rulerSummary.bearingText}) · Left-click map to cancel
+                    </span>
+                  ) : ruler.pointA ? (
+                    <span className="truncate">
+                      Point A set · Left-click map for Point B
+                    </span>
+                  ) : (
+                    <span className="truncate">
+                      Ruler Active · Left-click map to place Point A
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCancelRuler}
+                    aria-label="Cancel distance ruler"
+                    className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-[10px] font-semibold cursor-pointer shrink-0"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
 
-          {hazardsError && (
-            <div
-              role="status"
-              className="absolute top-16 left-3.5 z-20 max-w-sm bg-amber-950/90 border border-amber-500/50 text-amber-100 px-3 py-2 rounded-lg text-xs flex items-center justify-between gap-3 shadow-lg"
-            >
-              <span>Feed sync warning: {hazardsError}</span>
-              <button
-                type="button"
-                onClick={() => void fetchHazards(true)}
-                className="underline font-semibold text-amber-200 hover:text-white cursor-pointer shrink-0"
-              >
-                Retry
-              </button>
+              {locationNotice && (
+                <div
+                  role="status"
+                  className={`pointer-events-auto max-w-full sm:max-w-sm px-3 py-1.5 rounded-lg border text-xs flex items-center gap-2 shadow-xl backdrop-blur-md ${
+                    locationNotice.tone === 'ok'
+                      ? 'bg-emerald-950/90 border-emerald-500/50 text-emerald-100'
+                      : 'bg-rose-950/90 border-rose-500/50 text-rose-100'
+                  }`}
+                >
+                  <LocateFixed className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{locationNotice.text}</span>
+                  <button
+                    type="button"
+                    onClick={() => setLocationNotice(null)}
+                    aria-label="Dismiss location notice"
+                    className="text-slate-300 hover:text-white cursor-pointer shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+
+              {hazardsError && (
+                <div
+                  role="status"
+                  className="pointer-events-auto max-w-full sm:max-w-sm bg-amber-950/90 border border-amber-500/50 text-amber-100 px-3 py-2 rounded-lg text-xs flex items-center justify-between gap-3 shadow-lg"
+                >
+                  <span className="truncate">Feed sync warning: {hazardsError}</span>
+                  <button
+                    type="button"
+                    onClick={() => void fetchHazards(true)}
+                    className="underline font-semibold text-amber-200 hover:text-white cursor-pointer shrink-0"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {/* Desktop Meteorologist Desk (Docked in Flex Column BELOW Map) */}
-        <MeteorologistPanel
-          currentCity={currentCity}
-          probeCoords={probeCoords}
-          isCustomProbe={isCustomProbe}
-          weather={weather}
-          loadingWeather={loadingWeather}
-          weatherError={weatherError}
-          onRetryWeather={() => setWeatherRefreshNonce((n) => n + 1)}
-          calibratedTimeOffsetMs={effectiveOffsetMs}
-          nearbyHazard={nearestRegionalHazard}
-          onSelectHazard={(hazard) => setSelectedHazard(hazard)}
-          expanded={meteoExpanded}
-          onToggleExpand={() => setMeteoExpanded((e) => !e)}
-        />
+        {/* Desktop Web Meteorologist Desk (Docked in Flex Column BELOW Map) */}
+        {!compactLayout && (
+          <MeteorologistPanel
+            currentCity={currentCity}
+            probeCoords={probeCoords}
+            isCustomProbe={isCustomProbe}
+            weather={weather}
+            loadingWeather={loadingWeather}
+            weatherError={weatherError}
+            onRetryWeather={() => setWeatherRefreshNonce((n) => n + 1)}
+            calibratedTimeOffsetMs={effectiveOffsetMs}
+            nearbyHazard={nearestRegionalHazard}
+            onSelectHazard={(hazard) => setSelectedHazard(hazard)}
+            expanded={meteoExpanded}
+            onToggleExpand={() => setMeteoExpanded((e) => !e)}
+          />
+        )}
 
-        {/* Mobile Bottom Sheet Drawer (Optimized Compact Pop Box) */}
-        {mobileSheet !== 'none' && (
+        {/* Mobile & Tablet Bottom Sheet Drawer (Portrait & Landscape) */}
+        {compactLayout && mobileSheet !== 'none' && (
           <div
-            className={`md:hidden absolute inset-x-0 bottom-[56px] z-30 bg-slate-950/98 backdrop-blur-xl border-t border-slate-700/80 rounded-t-2xl shadow-2xl flex flex-col ${
-              mobileSheet === 'lens' ? 'max-h-[45dvh]' : 'max-h-[58dvh]'
+            className={`absolute inset-x-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-[min(680px,calc(100%-24px))] md:border-x bottom-[56px] z-30 bg-slate-950/98 backdrop-blur-xl border-t border-slate-700/80 rounded-t-2xl shadow-2xl flex flex-col ${
+              mobileSheet === 'lens'
+                ? 'max-h-[min(45dvh,calc(100%-64px))]'
+                : 'max-h-[min(58dvh,calc(100%-64px))]'
             }`}
             role="region"
             aria-label={
@@ -1157,47 +1235,61 @@ export default function App() {
           </div>
         )}
 
-        {/* Mobile Ergonomic Thumb-Zone Navigation Bar */}
-        <nav
-          aria-label="Mobile radar panels"
-          className="md:hidden shrink-0 h-[56px] pb-[env(safe-area-inset-bottom)] bg-slate-950/96 border-t border-slate-800 grid grid-cols-3 z-30"
-        >
-          <button
-            type="button"
-            onClick={() => setMobileSheet((s) => (s === 'lens' ? 'none' : 'lens'))}
-            aria-expanded={mobileSheet === 'lens'}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-              mobileSheet === 'lens' ? 'text-cyan-400 bg-slate-900/80' : 'text-slate-300'
-            }`}
+        {/* Mobile & Tablet Bottom Navigation Bar (Portrait & Landscape) */}
+        {compactLayout && (
+          <nav
+            aria-label="Mobile and tablet radar panels"
+            className="shrink-0 h-[56px] pb-[env(safe-area-inset-bottom)] bg-slate-950/96 border-t border-slate-800 grid grid-cols-3 z-30"
           >
-            <Radar className="w-4 h-4" aria-hidden="true" />
-            <span>{mobileSheet === 'lens' ? 'Minimize' : 'Radar Lens'}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMapSearchOpen(false);
+                setLegendCollapseNonce((n) => n + 1);
+                setMobileSheet((s) => (s === 'lens' ? 'none' : 'lens'));
+              }}
+              aria-expanded={mobileSheet === 'lens'}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                mobileSheet === 'lens' ? 'text-cyan-400 bg-slate-900/80' : 'text-slate-300'
+              }`}
+            >
+              <Radar className="w-4 h-4" aria-hidden="true" />
+              <span>{mobileSheet === 'lens' ? 'Minimize' : 'Radar Lens'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setMobileSheet((s) => (s === 'weather' ? 'none' : 'weather'))}
-            aria-expanded={mobileSheet === 'weather'}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-              mobileSheet === 'weather' ? 'text-cyan-400 bg-slate-900/80' : 'text-slate-300'
-            }`}
-          >
-            <CloudSun className="w-4 h-4" aria-hidden="true" />
-            <span>{weather ? `${weather.tempC}°C Weather` : 'Weather'}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMapSearchOpen(false);
+                setLegendCollapseNonce((n) => n + 1);
+                setMobileSheet((s) => (s === 'weather' ? 'none' : 'weather'));
+              }}
+              aria-expanded={mobileSheet === 'weather'}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                mobileSheet === 'weather' ? 'text-cyan-400 bg-slate-900/80' : 'text-slate-300'
+              }`}
+            >
+              <CloudSun className="w-4 h-4" aria-hidden="true" />
+              <span>{weather ? `${weather.tempC}°C Weather` : 'Weather'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setMobileSheet((s) => (s === 'cities' ? 'none' : 'cities'))}
-            aria-expanded={mobileSheet === 'cities'}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-              mobileSheet === 'cities' ? 'text-cyan-400 bg-slate-900/80' : 'text-slate-300'
-            }`}
-          >
-            <Globe2 className="w-4 h-4" aria-hidden="true" />
-            <span>In View ({visibleCityNames.length})</span>
-          </button>
-        </nav>
+            <button
+              type="button"
+              onClick={() => {
+                setMapSearchOpen(false);
+                setLegendCollapseNonce((n) => n + 1);
+                setMobileSheet((s) => (s === 'cities' ? 'none' : 'cities'));
+              }}
+              aria-expanded={mobileSheet === 'cities'}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                mobileSheet === 'cities' ? 'text-cyan-400 bg-slate-900/80' : 'text-slate-300'
+              }`}
+            >
+              <Globe2 className="w-4 h-4" aria-hidden="true" />
+              <span>In View ({visibleCityNames.length})</span>
+            </button>
+          </nav>
+        )}
       </main>
 
       <SidebarDrawer
@@ -1221,7 +1313,7 @@ export default function App() {
             lng: hazard.lng,
             zoom: viewMode === '3D' ? 4.8 : 8.5,
           });
-          if (window.innerWidth < 768) setSidebarOpen(false);
+          if (detectCompactLayout()) setSidebarOpen(false);
         }}
         onFocusHazardLocation={handleFocusHazardLocation}
         onLocateMe={handleRequestLocateMe}

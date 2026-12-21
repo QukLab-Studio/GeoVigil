@@ -300,6 +300,96 @@ export const REGIONS_DATA: Record<string, RegionGroup> = {
 
 export const ALL_CITIES: CityHub[] = Object.values(REGIONS_DATA).flatMap((r) => r.capitals);
 
+export const COUNTRY_CAPITAL_NAMES = new Set<string>([
+  'Washington D.C.',
+  'Ottawa',
+  'Mexico City',
+  'Brasília',
+  'Buenos Aires',
+  'Bogotá',
+  'Santiago',
+  'Lima',
+  'Quito',
+  'Caracas',
+  'Montevideo',
+  'Asunción',
+  'La Paz',
+  'Tokyo',
+  'Seoul',
+  'Beijing',
+  'Hong Kong',
+  'Taipei',
+  'Singapore',
+  'Kuala Lumpur',
+  'Bangkok',
+  'Manila',
+  'Hanoi',
+  'Jakarta',
+  'New Delhi',
+  'Dhaka',
+  'Islamabad',
+  'Ulaanbaatar',
+  'Astana',
+  'Pyongyang',
+  'London',
+  'Paris',
+  'Berlin',
+  'Madrid',
+  'Rome',
+  'Amsterdam',
+  'Brussels',
+  'Vienna',
+  'Zurich',
+  'Lisbon',
+  'Dublin',
+  'Copenhagen',
+  'Stockholm',
+  'Oslo',
+  'Helsinki',
+  'Reykjavík',
+  'Warsaw',
+  'Prague',
+  'Budapest',
+  'Bucharest',
+  'Kyiv',
+  'Athens',
+  'Moscow',
+  'Canberra',
+  'Wellington',
+  'Suva',
+  'Port Moresby',
+  'Cairo',
+  'Ankara',
+  'Riyadh',
+  'Abu Dhabi',
+  'Doha',
+  'Kuwait City',
+  'Jerusalem',
+  'Amman',
+  'Beirut',
+  'Nairobi',
+  'Addis Ababa',
+  'Lagos',
+  'Johannesburg',
+  'Casablanca',
+  'Algiers',
+  'Accra',
+  'Nuuk',
+]);
+
+export function sortCitiesCapitalsFirst(cities: CityHub[]): CityHub[] {
+  const capitals: CityHub[] = [];
+  const others: CityHub[] = [];
+  for (const city of cities) {
+    if (COUNTRY_CAPITAL_NAMES.has(city.name)) {
+      capitals.push(city);
+    } else {
+      others.push(city);
+    }
+  }
+  return [...capitals, ...others];
+}
+
 export const DEFAULT_CITY: CityHub = REGIONS_DATA.Asia.capitals[0]; // Tokyo
 
 export const MERCATOR_LAT_LIMIT = 84.5;

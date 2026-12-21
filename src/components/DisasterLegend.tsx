@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, Crosshair, Info, Layers, MapPin } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { HazardEvent, LayerVisibility } from '../types/radar';
+import { useViewportTooltip } from './ViewportTooltip';
 
 interface DisasterLegendProps {
   layers: LayerVisibility;
@@ -11,6 +12,8 @@ interface DisasterLegendProps {
   defaultExpanded?: boolean;
   compactMobile?: boolean;
   resetNonce?: number;
+  collapseSignal?: number;
+  onExpandChange?: (expanded: boolean) => void;
 }
 
 function getEventsForSource(srcKey: string, hazards: HazardEvent[]): HazardEvent[] {
@@ -37,9 +40,12 @@ export default function DisasterLegend({
   defaultExpanded = true,
   compactMobile = false,
   resetNonce = 0,
+  collapseSignal = 0,
+  onExpandChange,
 }: DisasterLegendProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [expandedLayers, setExpandedLayers] = useState<Record<string, boolean>>({});
+  const { tipHandlers, hideTip, tooltipPortal } = useViewportTooltip();
 
   useEffect(() => {
     if (resetNonce > 0) {
@@ -47,6 +53,13 @@ export default function DisasterLegend({
       setExpanded(defaultExpanded);
     }
   }, [resetNonce, defaultExpanded]);
+
+  useEffect(() => {
+    if (collapseSignal > 0) {
+      setExpandedLayers({});
+      setExpanded(false);
+    }
+  }, [collapseSignal]);
 
   const counts = useMemo(() => {
     let seismic = 0;
@@ -133,46 +146,58 @@ export default function DisasterLegend({
 
   if (!expanded) {
     return (
-      <section
-        aria-label="Disaster and Intelligence Layers Legend (Collapsed)"
-        className="pointer-events-auto bg-slate-950/92 backdrop-blur-md border border-slate-800 hover:border-cyan-500/50 rounded-xl shadow-xl transition-colors"
-      >
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          aria-expanded={false}
-          title="Expand Disaster & Intelligence Layers Legend"
-          className="min-h-[34px] px-2.5 py-1.5 flex items-center gap-2 text-xs font-semibold text-slate-100 hover:text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400"
+      <>
+        <section
+          aria-label="Disaster and Intelligence Layers Legend (Collapsed)"
+          className="pointer-events-auto bg-slate-950/92 backdrop-blur-md border border-slate-800 hover:border-cyan-500/50 rounded-xl shadow-xl transition-colors"
         >
-          <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
-          <span className="whitespace-nowrap">Legend</span>
-          <span className="font-mono-tabular text-[11px] text-cyan-300">
-            {activeLayerCount}/5
-          </span>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-300 shrink-0" aria-hidden="true" />
-        </button>
-      </section>
+          <button
+            type="button"
+            onClick={() => {
+              hideTip();
+              setExpanded(true);
+              onExpandChange?.(true);
+            }}
+            aria-expanded={false}
+            {...tipHandlers('Expand Disaster & Intelligence Layers Legend')}
+            className="min-h-[34px] px-2.5 py-1.5 flex items-center gap-2 text-xs font-semibold text-slate-100 hover:text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400"
+          >
+            <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+            <span className="whitespace-nowrap">Legend</span>
+            <span className="font-mono-tabular text-[11px] text-cyan-300">
+              {activeLayerCount}/5
+            </span>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-300 shrink-0" aria-hidden="true" />
+          </button>
+        </section>
+        {tooltipPortal}
+      </>
     );
   }
 
   return (
-    <section
-      aria-label="Disaster and Intelligence Layers Legend"
-      className={`pointer-events-auto bg-slate-950/92 backdrop-blur-md border border-slate-800 hover:border-blue-500/50 rounded-xl shadow-2xl overflow-hidden flex flex-col transition-colors ${
-        compactMobile ? 'w-[268px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-200px)]' : 'w-[298px] shrink-0 max-h-[calc(100dvh-120px)]'
-      }`}
-    >
-      {/* Collapsible Header */}
-      <button
-        type="button"
-        onClick={() => {
-          setExpanded(false);
-          setExpandedLayers({});
-        }}
-        aria-expanded={true}
-        title="Collapse Disaster Legend"
-        className="w-full px-3 py-2 bg-slate-900/90 border-b border-slate-800/90 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-slate-800/70 transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400 shrink-0"
+    <>
+      <section
+        aria-label="Disaster and Intelligence Layers Legend"
+        className={`pointer-events-auto bg-slate-950/92 backdrop-blur-md border border-slate-800 hover:border-blue-500/50 rounded-xl shadow-2xl overflow-hidden flex flex-col transition-colors ${
+          compactMobile
+            ? 'w-[268px] max-w-full max-h-full'
+            : 'w-[298px] shrink-0 max-h-[min(460px,calc(100dvh-160px))]'
+        }`}
       >
+        {/* Collapsible Header */}
+        <button
+          type="button"
+          onClick={() => {
+            hideTip();
+            setExpanded(false);
+            setExpandedLayers({});
+            onExpandChange?.(false);
+          }}
+          aria-expanded={true}
+          {...tipHandlers('Collapse Disaster Legend')}
+          className="w-full px-3 py-2 bg-slate-900/90 border-b border-slate-800/90 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-slate-800/70 transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400 shrink-0"
+        >
         <span className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-slate-100 min-w-0">
           <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
           <span className="truncate">Disaster Legend</span>
@@ -235,9 +260,12 @@ export default function DisasterLegend({
                     {item.hasDropdown && (
                       <button
                         type="button"
-                        onClick={(e) => toggleLayerAccordion(item.key, e)}
+                        onClick={(e) => {
+                          hideTip();
+                          toggleLayerAccordion(item.key, e);
+                        }}
                         aria-label={`Toggle dropdown for ${item.label}`}
-                        title={isLayerExpanded ? 'Collapse event list' : 'Expand event list (showing 3 & scroll for more)'}
+                        {...tipHandlers(isLayerExpanded ? 'Collapse event list' : 'Expand event list')}
                         className="w-6 h-6 rounded hover:bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
                       >
                         <ChevronDown
@@ -270,8 +298,11 @@ export default function DisasterLegend({
                           >
                             <button
                               type="button"
-                              onClick={() => onFocusHazardLocation?.(ev)}
-                              title={`Zoom map to ${ev.title} (${ev.coordsStr})`}
+                              onClick={() => {
+                                hideTip();
+                                onFocusHazardLocation?.(ev);
+                              }}
+                              {...tipHandlers(`Zoom to ${ev.title} (${ev.coordsStr})`)}
                               className="flex-1 min-w-0 px-2 py-1 text-left hover:bg-slate-800/70 transition-colors cursor-pointer"
                             >
                               <div className="flex items-center justify-between gap-1">
@@ -305,9 +336,12 @@ export default function DisasterLegend({
 
                             <button
                               type="button"
-                              onClick={() => onSelectHazard?.(ev)}
+                              onClick={() => {
+                                hideTip();
+                                onSelectHazard?.(ev);
+                              }}
                               aria-label={`Inspect details for ${ev.title}`}
-                              title="Open full event bulletin"
+                              {...tipHandlers('Open full event bulletin')}
                               className="w-7 shrink-0 border-l border-slate-800 flex items-center justify-center text-slate-400 hover:text-cyan-300 hover:bg-slate-800/70 transition-colors cursor-pointer"
                             >
                               <Info className="w-3.5 h-3.5" aria-hidden="true" />
@@ -360,6 +394,8 @@ export default function DisasterLegend({
           </div>
         </div>
       </div>
-    </section>
+      </section>
+      {tooltipPortal}
+    </>
   );
 }

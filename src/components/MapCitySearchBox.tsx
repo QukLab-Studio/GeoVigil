@@ -3,12 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ALL_CITIES, findHazardsNear, getCityLocalTime } from '../data/regions';
 import { fetchTelemetryGeocode } from '../lib/telemetryClient';
 import type { CityHub, GeocodeResult, HazardEvent } from '../types/radar';
+import { useViewportTooltip } from './ViewportTooltip';
 
 interface MapCitySearchBoxProps {
   open: boolean;
   focusNonce: number;
   hazards: HazardEvent[];
   calibratedTimeOffsetMs: number;
+  compactLayout?: boolean;
   onClose: () => void;
   onSelectCity: (city: CityHub) => void;
   onSelectGlobalPlace: (place: GeocodeResult) => void;
@@ -29,6 +31,7 @@ export default function MapCitySearchBox({
   focusNonce,
   hazards,
   calibratedTimeOffsetMs,
+  compactLayout = false,
   onClose,
   onSelectCity,
   onSelectGlobalPlace,
@@ -41,6 +44,7 @@ export default function MapCitySearchBox({
   const [autoSelectOnArrival, setAutoSelectOnArrival] = useState(false);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const { tipHandlers, hideTip, tooltipPortal } = useViewportTooltip();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const onSelectCityRef = useRef(onSelectCity);
@@ -202,28 +206,36 @@ export default function MapCitySearchBox({
   };
 
   return (
+    <>
     <section
       aria-label="Search for a city on map"
-      className="pointer-events-auto absolute top-[94px] inset-x-2.5 md:top-[60px] md:left-3.5 md:right-auto md:w-[min(410px,calc(100%-330px))] z-30 bg-slate-950/95 backdrop-blur-md border border-slate-700/90 rounded-xl shadow-2xl overflow-hidden flex flex-col select-text"
+      className={`pointer-events-auto absolute z-30 bg-slate-950/95 backdrop-blur-md border border-slate-700/90 rounded-xl shadow-2xl overflow-hidden flex flex-col select-text ${
+        compactLayout
+          ? 'top-[94px] inset-x-2 max-h-[calc(100%-102px)] sm:top-[56px] sm:left-3 sm:right-auto sm:w-[min(400px,calc(100%-156px))] sm:max-h-[calc(100%-68px)]'
+          : 'top-[62px] left-3.5 right-auto w-[min(410px,calc(100%-325px))] max-h-[calc(100%-76px)]'
+      }`}
     >
-      <div className="px-3 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2">
+      <div className="px-3 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
         <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cyan-400">
           <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>Search City &amp; Locations</span>
         </span>
         <button
           type="button"
-          onClick={onClose}
+          onClick={() => {
+            hideTip();
+            onClose();
+          }}
           aria-label="Close city search box"
-          title="Close city search"
+          {...tipHandlers('Close city search')}
           className="w-6 h-6 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 flex items-center justify-center cursor-pointer transition-colors"
         >
           <X className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="p-2.5 space-y-2">
-        <div className="relative">
+      <div className="p-2.5 space-y-2 flex-1 min-h-0 flex flex-col">
+        <div className="relative shrink-0">
           <Search
             className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
@@ -260,7 +272,7 @@ export default function MapCitySearchBox({
         </div>
 
         {rawTrimmed.length >= 1 && (
-          <div className="max-h-[290px] md:max-h-[340px] overflow-y-auto space-y-2 pr-0.5">
+          <div className="flex-1 min-h-0 max-h-[290px] sm:max-h-[320px] xl:max-h-[340px] overflow-y-auto space-y-2 pr-0.5">
             {/* Instant Monitored Regional Cities */}
             {matchingHubs.length > 0 && (
               <div className="space-y-1">
@@ -372,5 +384,7 @@ export default function MapCitySearchBox({
         )}
       </div>
     </section>
+    {tooltipPortal}
+    </>
   );
 }

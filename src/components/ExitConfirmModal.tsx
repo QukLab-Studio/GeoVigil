@@ -55,7 +55,7 @@ export default function ExitConfirmModal({
           aria-live="polite"
           aria-labelledby="exit-cleared-title"
           aria-describedby="exit-cleared-desc"
-          className="w-full max-w-[400px] bg-slate-950 border border-emerald-500/60 rounded-2xl shadow-2xl overflow-hidden select-text p-5 sm:p-6 text-center space-y-3"
+          className="w-full max-w-[400px] max-h-[92dvh] overflow-y-auto bg-slate-950 border border-emerald-500/60 rounded-2xl shadow-2xl select-text p-5 sm:p-6 text-center space-y-3"
         >
           <div className="mx-auto w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 flex items-center justify-center">
             <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
@@ -95,10 +95,10 @@ export default function ExitConfirmModal({
         aria-modal="true"
         aria-labelledby="exit-confirm-title"
         aria-describedby="exit-confirm-desc"
-        className="w-full max-w-[460px] bg-slate-950 border border-rose-500/60 rounded-2xl shadow-2xl overflow-hidden select-text"
+        className="w-full max-w-[460px] max-h-[92dvh] flex flex-col bg-slate-950 border border-rose-500/60 rounded-2xl shadow-2xl overflow-hidden select-text"
       >
         {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2.5">
+        <div className="px-4 sm:px-5 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-lg bg-rose-950/70 border border-rose-500/50 text-rose-300 flex items-center justify-center shrink-0">
               <LogOut className="w-4 h-4" aria-hidden="true" />
@@ -122,7 +122,7 @@ export default function ExitConfirmModal({
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-5 space-y-3.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
           <p id="exit-confirm-desc" className="text-xs leading-relaxed">
             Because GeoVigil stores no user accounts on any server,{' '}
             <strong className="text-white">
@@ -232,7 +232,7 @@ export default function ExitConfirmModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-4 sm:px-5 py-3 bg-slate-900/90 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="px-4 sm:px-5 py-3 bg-slate-900/90 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-2 shrink-0">
           <button
             ref={cancelBtnRef}
             type="button"
