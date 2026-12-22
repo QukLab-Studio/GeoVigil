@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url&no-inline';
 import { MapLibreOverlay } from '@deck.gl/maplibre';
@@ -37,6 +37,20 @@ import {
   haversineKm,
 } from '../data/regions';
 
+const smoothEaseInOut = (t: number): number => -(Math.cos(Math.PI * t) - 1) / 2;
+
+function canUseHoverPreview(compactLayout?: boolean): boolean {
+  if (compactLayout) return false;
+  if (typeof window === 'undefined') return true;
+  if (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(hover: none), (pointer: coarse)').matches
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export interface MapActionCommand {
   id: number;
   type: 'focus' | 'seeAll' | 'zoomIn' | 'zoomOut';
@@ -51,6 +65,7 @@ interface RadarMapProps {
   userLocation?: UserLocation | null;
   theme: ThemeMode;
   viewMode: ViewMode;
+  compactLayout?: boolean;
   activeRadius: RadiusState;
   layers: LayerVisibility;
   hazards: HazardEvent[];
@@ -448,7 +463,7 @@ function hexToRgba(hex: string, alpha = 195): [number, number, number, number] {
   return [r, g, b, alpha];
 }
 
-export default function RadarMap(props: RadarMapProps) {
+export default memo(function RadarMap(props: RadarMapProps) {
   const [webglAvailable] = useState<boolean>(() => isWebGLSupported());
   const [workerFailed, setWorkerFailed] = useState(false);
 
@@ -457,7 +472,7 @@ export default function RadarMap(props: RadarMapProps) {
   }
 
   return <MapLibreDeckViewport {...props} onWorkerFailure={() => setWorkerFailed(true)} />;
-}
+});
 
 interface MapLibreDeckViewportProps extends RadarMapProps {
   onWorkerFailure: () => void;
@@ -469,6 +484,7 @@ function MapLibreDeckViewport({
   userLocation,
   theme,
   viewMode,
+  compactLayout = false,
   activeRadius,
   layers,
   hazards,
@@ -498,9 +514,25 @@ function MapLibreDeckViewport({
   const hoveredSettlementRef = useRef<HoveredSettlement | null>(null);
   const hoveredHazardRef = useRef<HazardEvent | null>(null);
   const isDraggingRef = useRef(false);
+  const lastTouchInputRef = useRef(false);
+  const lockedTargetRef = useRef<{ lat: number; lng: number } | null>(null);
+  const lastReanchoredKeyRef = useRef<string | null>(null);
+  const activeZoomGoalRef = useRef<number | null>(null);
   const [polarClampedNotice, setPolarClampedNotice] = useState(false);
   const [hoverRulerCoord, setHoverRulerCoord] = useState<{ lat: number; lng: number; x: number; y: number } | null>(null);
   const [rulerMidScreen, setRulerMidScreen] = useState<{ x: number; y: number } | null>(null);
+
+  const applyZoomAroundLock = useCallback((map: maplibregl.Map, locked: boolean) => {
+    if (locked) {
+      map.scrollZoom.enable({ around: 'center' });
+      map.touchZoomRotate.enable({ around: 'center' });
+    } else {
+      map.scrollZoom.enable();
+      map.touchZoomRotate.enable();
+      lastReanchoredKeyRef.current = null;
+      activeZoomGoalRef.current = null;
+    }
+  }, []);
 
   const onProbeRef = useRef(onProbeCoordinate);
   onProbeRef.current = onProbeCoordinate;
@@ -520,6 +552,7 @@ function MapLibreDeckViewport({
   const latestPropsRef = useRef({
     theme,
     viewMode,
+    compactLayout,
     probeCoords,
     activeRadius,
     userLocation,
@@ -529,6 +562,7 @@ function MapLibreDeckViewport({
   latestPropsRef.current = {
     theme,
     viewMode,
+    compactLayout,
     probeCoords,
     activeRadius,
     userLocation,
@@ -606,10 +640,12 @@ function MapLibreDeckViewport({
       maxZoom: 18,
       attributionControl: false,
     });
+    map.scrollZoom.setWheelZoomRate(1 / 650);
+    map.scrollZoom.setZoomRate(1 / 120);
 
     map.addControl(
       new maplibregl.AttributionControl({
-        compact: window.innerWidth < 768,
+        compact: window.innerWidth < 1280,
         customAttribution: [
           '© <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>',
           '© <a href="https://openmaptiles.org" target="_blank" rel="noopener noreferrer">OpenMapTiles</a>',
@@ -718,10 +754,10 @@ function MapLibreDeckViewport({
           type: 'circle',
           source: 'radar-probe-center',
           paint: {
-            'circle-radius': 5.5,
+            'circle-radius': 3.5,
             'circle-color': '#06b6d4',
             'circle-stroke-color': '#ffffff',
-            'circle-stroke-width': 2,
+            'circle-stroke-width': 1.25,
           },
         });
       }
@@ -834,8 +870,139 @@ function MapLibreDeckViewport({
       updateRulerMidpointProject(map);
     });
 
+    map.on('zoomend', () => {
+      activeZoomGoalRef.current = null;
+      const target = lockedTargetRef.current;
+      if (!target || isDraggingRef.current) return;
+      const vm = latestPropsRef.current.viewMode;
+      const safeLat = vm === '2D' ? clampMercatorLat(target.lat).lat : target.lat;
+      const zoom = map.getZoom();
+      const center = map.getCenter();
+      const targetPt = map.project([target.lng, safeLat]);
+      const centerPt = map.project([center.lng, center.lat]);
+      const dx = Math.abs(targetPt.x - centerPt.x);
+      const dy = Math.abs(targetPt.y - centerPt.y);
+
+      let canCenterLat = vm === '3D' || zoom >= 2.3;
+      if (canCenterLat && vm === '2D') {
+        const bounds = map.getBounds();
+        if (bounds.getNorth() >= 82 || bounds.getSouth() <= -82) {
+          canCenterLat = false;
+        }
+      }
+
+      const needsLng = dx > 8;
+      const needsLat = canCenterLat && dy > 8;
+      const zoomKey = `${target.lng.toFixed(4)}:${safeLat.toFixed(4)}:${zoom.toFixed(2)}`;
+      if ((needsLng || needsLat) && lastReanchoredKeyRef.current !== zoomKey) {
+        lastReanchoredKeyRef.current = zoomKey;
+        const distPx = Math.hypot(needsLng ? dx : 0, needsLat ? dy : 0);
+        const duration = Math.min(950, Math.max(600, Math.round(distPx * 1.8)));
+        map.easeTo({
+          center: [needsLng ? target.lng : center.lng, needsLat ? safeLat : center.lat],
+          duration,
+          easing: smoothEaseInOut,
+          essential: true,
+        });
+      }
+    });
+
+    const handleCornerZoomClick = (ev: MouseEvent) => {
+      const target = lockedTargetRef.current;
+      if (!target) return;
+      const btn = (ev.target as HTMLElement | null)?.closest(
+        '.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out'
+      );
+      if (!btn) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const delta = btn.classList.contains('maplibregl-ctrl-zoom-in') ? 1 : -1;
+      const vm = latestPropsRef.current.viewMode;
+      const safeLat = vm === '2D' ? clampMercatorLat(target.lat).lat : target.lat;
+      const baseZoom = activeZoomGoalRef.current ?? map.getZoom();
+      const nextZoom = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), baseZoom + delta));
+      activeZoomGoalRef.current = nextZoom;
+      lastReanchoredKeyRef.current = `${target.lng.toFixed(4)}:${safeLat.toFixed(4)}:${nextZoom.toFixed(2)}`;
+      map.easeTo({
+        center: [target.lng, safeLat],
+        zoom: nextZoom,
+        duration: 620,
+        easing: smoothEaseInOut,
+        essential: true,
+      });
+    };
+    container.addEventListener('click', handleCornerZoomClick, true);
+
+    const handleLockedWheelWhileOffCenter = (ev: WheelEvent) => {
+      const target = lockedTargetRef.current;
+      if (!target || isDraggingRef.current) return;
+      if (Math.abs(ev.deltaY) < 1) return;
+      const vm = latestPropsRef.current.viewMode;
+      const safeLat = vm === '2D' ? clampMercatorLat(target.lat).lat : target.lat;
+      const center = map.getCenter();
+      const targetPt = map.project([target.lng, safeLat]);
+      const centerPt = map.project([center.lng, center.lat]);
+      const distPx = Math.hypot(targetPt.x - centerPt.x, targetPt.y - centerPt.y);
+      if (distPx <= 12) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const stepDelta = Math.sign(-ev.deltaY) * Math.min(0.8, Math.max(0.25, Math.abs(ev.deltaY) / 220));
+      const baseZoom = activeZoomGoalRef.current ?? map.getZoom();
+      const nextZoom = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), baseZoom + stepDelta));
+      activeZoomGoalRef.current = nextZoom;
+      lastReanchoredKeyRef.current = `${target.lng.toFixed(4)}:${safeLat.toFixed(4)}:${nextZoom.toFixed(2)}`;
+      map.easeTo({
+        center: [target.lng, safeLat],
+        zoom: nextZoom,
+        duration: 580,
+        easing: smoothEaseInOut,
+        essential: true,
+      });
+    };
+    container.addEventListener('wheel', handleLockedWheelWhileOffCenter, { capture: true, passive: false });
+
+    const handleTouchOrPointerMark = (ev: PointerEvent) => {
+      if (ev.pointerType !== 'mouse') {
+        lastTouchInputRef.current = true;
+        hoveredSettlementRef.current = null;
+        hoveredHazardRef.current = null;
+        setHoveredSettlement(null);
+        setHoverInfo(null);
+        setHoverRulerCoord(null);
+      } else if (canUseHoverPreview(latestPropsRef.current.compactLayout)) {
+        lastTouchInputRef.current = false;
+      }
+    };
+    container.addEventListener('pointerdown', handleTouchOrPointerMark, true);
+    container.addEventListener('pointermove', handleTouchOrPointerMark, true);
+
+    map.on('dblclick', (ev) => {
+      const target = lockedTargetRef.current;
+      if (!target) return;
+      const { rulerActive: ra, rulerPoints: rp, viewMode: vm } = latestPropsRef.current;
+      if (ra || (rp.pointA && rp.pointB)) return;
+      ev.preventDefault();
+      const safeLat = vm === '2D' ? clampMercatorLat(target.lat).lat : target.lat;
+      const baseZoom = activeZoomGoalRef.current ?? map.getZoom();
+      const nextZoom = Math.min(map.getMaxZoom(), baseZoom + 1);
+      activeZoomGoalRef.current = nextZoom;
+      lastReanchoredKeyRef.current = `${target.lng.toFixed(4)}:${safeLat.toFixed(4)}:${nextZoom.toFixed(2)}`;
+      map.easeTo({
+        center: [target.lng, safeLat],
+        zoom: nextZoom,
+        duration: 620,
+        easing: smoothEaseInOut,
+        essential: true,
+      });
+    });
+
     map.on('dragstart', () => {
       isDraggingRef.current = true;
+      activeZoomGoalRef.current = null;
+      if (lockedTargetRef.current) {
+        lockedTargetRef.current = null;
+        applyZoomAroundLock(map, false);
+      }
       hoveredSettlementRef.current = null;
       setHoveredSettlement(null);
       syncCanvasCursors();
@@ -853,6 +1020,13 @@ function MapLibreDeckViewport({
     });
 
     map.on('mousemove', (e: maplibregl.MapMouseEvent) => {
+      if (lastTouchInputRef.current || !canUseHoverPreview(latestPropsRef.current.compactLayout)) {
+        if (hoveredSettlementRef.current) {
+          hoveredSettlementRef.current = null;
+          setHoveredSettlement(null);
+        }
+        return;
+      }
       const { rulerActive: ra, rulerPoints: rp } = latestPropsRef.current;
       if (ra && rp.pointA && !rp.pointB) {
         setHoverRulerCoord({ lat: e.lngLat.lat, lng: e.lngLat.lng, x: e.point.x, y: e.point.y });
@@ -912,11 +1086,15 @@ function MapLibreDeckViewport({
                 ? 9.5
                 : 8.5;
         const nextZoom = Math.min(map.getMaxZoom(), Math.max(map.getZoom(), minSettlementZoom));
+        lockedTargetRef.current = { lat: hitPlace.lat, lng: hitPlace.lng };
+        lastReanchoredKeyRef.current = null;
+        applyZoomAroundLock(map, true);
         map.stop();
         map.easeTo({
           center: [hitPlace.lng, safeLat],
           zoom: nextZoom,
-          duration: 600,
+          duration: 850,
+          easing: smoothEaseInOut,
           essential: true,
         });
         return;
@@ -934,6 +1112,10 @@ function MapLibreDeckViewport({
     overlayRef.current = overlay;
 
     return () => {
+      container.removeEventListener('click', handleCornerZoomClick, true);
+      container.removeEventListener('wheel', handleLockedWheelWhileOffCenter, true);
+      container.removeEventListener('pointerdown', handleTouchOrPointerMark, true);
+      container.removeEventListener('pointermove', handleTouchOrPointerMark, true);
       resizeObserver.disconnect();
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
@@ -962,6 +1144,7 @@ function MapLibreDeckViewport({
     const map = mapRef.current;
     if (!map || !styleLoadedRef.current) return;
     const pc = latestPropsRef.current.probeCoords;
+    const locked = lockedTargetRef.current;
     map.setProjection({ type: viewMode === '3D' ? 'globe' : 'mercator' });
 
     if (viewMode === '3D') {
@@ -970,21 +1153,54 @@ function MapLibreDeckViewport({
         map.easeTo({
           center: [pc.lng, pc.lat],
           zoom: 2.5,
-          duration: 700,
+          duration: 800,
+          easing: smoothEaseInOut,
+          essential: true,
+        });
+      } else if (locked) {
+        map.easeTo({
+          center: [locked.lng, locked.lat],
+          duration: 650,
+          easing: smoothEaseInOut,
           essential: true,
         });
       }
     } else if (pc) {
       const clamped = clampMercatorLat(pc.lat);
       setPolarClampedNotice(clamped.clamped);
-      if (clamped.clamped) {
-        map.easeTo({ center: [pc.lng, clamped.lat], duration: 500, essential: true });
+      if (clamped.clamped || locked) {
+        const target = locked ?? pc;
+        const safeTargetLat = clampMercatorLat(target.lat).lat;
+        map.easeTo({
+          center: [target.lng, safeTargetLat],
+          duration: 650,
+          easing: smoothEaseInOut,
+          essential: true,
+        });
       }
     } else {
       setPolarClampedNotice(false);
     }
     map.triggerRepaint();
   }, [viewMode]);
+
+  useEffect(() => {
+    if (probeCoords !== null) return;
+    lockedTargetRef.current = null;
+    if (mapRef.current) {
+      applyZoomAroundLock(mapRef.current, false);
+    }
+  }, [probeCoords, applyZoomAroundLock]);
+
+  useEffect(() => {
+    if (!canUseHoverPreview(compactLayout)) {
+      hoveredSettlementRef.current = null;
+      hoveredHazardRef.current = null;
+      setHoveredSettlement(null);
+      setHoverInfo(null);
+      setHoverRulerCoord(null);
+    }
+  }, [compactLayout]);
 
   // Update GeoJSON Concentric Rings & Active Probe Pin
   useEffect(() => {
@@ -1064,10 +1280,15 @@ function MapLibreDeckViewport({
         onRulerMapClickRef.current(userLocation.lat, userLocation.lng, 'My Location');
         return;
       }
+      lockedTargetRef.current = { lat: userLocation.lat, lng: userLocation.lng };
+      lastReanchoredKeyRef.current = null;
+      applyZoomAroundLock(map, true);
       map.flyTo({
         center: [userLocation.lng, safeLat],
         zoom: viewMode === '3D' ? 5.8 : 13,
-        duration: 800,
+        duration: 1100,
+        curve: 1.15,
+        easing: smoothEaseInOut,
         essential: true,
       });
     });
@@ -1136,15 +1357,33 @@ function MapLibreDeckViewport({
         map.getMaxZoom(),
         command.zoom ?? Math.max(map.getZoom(), defaultFocusZoom)
       );
+      lockedTargetRef.current = { lat: rawLat, lng: rawLng };
+      lastReanchoredKeyRef.current = null;
+      activeZoomGoalRef.current = null;
+      applyZoomAroundLock(map, true);
       map.stop();
-      map.flyTo({
-        center: [rawLng, clamped.lat],
-        zoom: targetZoom,
-        duration: 950,
-        essential: true,
-      });
+      if (command.zoom === undefined) {
+        map.easeTo({
+          center: [rawLng, clamped.lat],
+          zoom: targetZoom,
+          duration: 900,
+          easing: smoothEaseInOut,
+          essential: true,
+        });
+      } else {
+        map.flyTo({
+          center: [rawLng, clamped.lat],
+          zoom: targetZoom,
+          duration: 1200,
+          curve: 1.15,
+          easing: smoothEaseInOut,
+          essential: true,
+        });
+      }
     } else if (command.type === 'seeAll') {
       setPolarClampedNotice(false);
+      lockedTargetRef.current = null;
+      applyZoomAroundLock(map, false);
       const overviewZoom = getWorldOverviewZoom(containerRef.current?.clientWidth ?? 1280, vm);
       map.stop();
       map.flyTo({
@@ -1152,15 +1391,37 @@ function MapLibreDeckViewport({
         zoom: overviewZoom,
         pitch: 0,
         bearing: 0,
-        duration: 950,
+        duration: 1050,
+        curve: 1.15,
+        easing: smoothEaseInOut,
         essential: true,
       });
-    } else if (command.type === 'zoomIn') {
-      map.zoomIn({ duration: 280, essential: true });
-    } else if (command.type === 'zoomOut') {
-      map.zoomOut({ duration: 280, essential: true });
+    } else if (command.type === 'zoomIn' || command.type === 'zoomOut') {
+      const delta = command.type === 'zoomIn' ? 1 : -1;
+      const locked = lockedTargetRef.current;
+      if (locked) {
+        const safeLat = vm === '2D' ? clampMercatorLat(locked.lat).lat : locked.lat;
+        const baseZoom = activeZoomGoalRef.current ?? map.getZoom();
+        const nextZoom = Math.min(
+          map.getMaxZoom(),
+          Math.max(map.getMinZoom(), baseZoom + delta)
+        );
+        activeZoomGoalRef.current = nextZoom;
+        lastReanchoredKeyRef.current = `${locked.lng.toFixed(4)}:${safeLat.toFixed(4)}:${nextZoom.toFixed(2)}`;
+        map.easeTo({
+          center: [locked.lng, safeLat],
+          zoom: nextZoom,
+          duration: 620,
+          easing: smoothEaseInOut,
+          essential: true,
+        });
+      } else if (delta > 0) {
+        map.zoomIn({ duration: 520, easing: smoothEaseInOut, essential: true });
+      } else {
+        map.zoomOut({ duration: 520, easing: smoothEaseInOut, essential: true });
+      }
     }
-  }, [command]);
+  }, [command, applyZoomAroundLock]);
 
   // Render City Hub Markers (smaller compact hazard badge so city areas stay readable)
   useEffect(() => {
@@ -1187,27 +1448,29 @@ function MapLibreDeckViewport({
           primaryHazard ? ` Active alert: ${primaryHazard.title}` : ''
         }`
       );
-      el.title = `${city.flag} ${city.name} · ${timeInfo.shortTime}${
-        primaryHazard ? ` · ${primaryHazard.source}: ${primaryHazard.title}` : ''
-      }`;
+      if (canUseHoverPreview(compactLayout)) {
+        el.title = `${city.flag} ${city.name} · ${timeInfo.shortTime}${
+          primaryHazard ? ` · ${primaryHazard.source}: ${primaryHazard.title}` : ''
+        }`;
+      }
 
       if (primaryHazard) {
         const bubble = document.createElement('span');
         bubble.className =
-          'flex items-center justify-center w-5 h-5 rounded-full border border-white text-[10px] shadow-md transition-transform hover:scale-110 motion-safe-pulse';
+          'flex items-center justify-center w-3 h-3 rounded-full border border-white/90 text-[7px] leading-none shadow-sm transition-transform [@media(hover:hover)]:hover:scale-110 motion-safe-pulse';
         bubble.style.backgroundColor = primaryHazard.color;
-        bubble.style.boxShadow = `0 0 8px ${primaryHazard.color}`;
+        bubble.style.boxShadow = `0 0 4px ${primaryHazard.color}`;
         bubble.textContent = primaryHazard.icon;
         el.appendChild(bubble);
       } else {
         const dot = document.createElement('span');
-        dot.className = `block rounded-full border-2 border-white transition-transform hover:scale-125 ${
-          isSelected ? 'w-3.5 h-3.5 ring-2 ring-cyan-400' : 'w-2.5 h-2.5'
+        dot.className = `block rounded-full border border-white transition-transform [@media(hover:hover)]:hover:scale-125 ${
+          isSelected ? 'w-2 h-2 ring-1.5 ring-cyan-400' : 'w-1.5 h-1.5'
         }`;
         dot.style.backgroundColor = isSelected ? '#06b6d4' : '#3b82f6';
         dot.style.boxShadow = isSelected
-          ? '0 0 10px rgba(6,182,212,0.9)'
-          : '0 0 6px rgba(59,130,246,0.75)';
+          ? '0 0 6px rgba(6,182,212,0.85)'
+          : '0 0 3px rgba(59,130,246,0.6)';
         el.appendChild(dot);
       }
 
@@ -1230,7 +1493,7 @@ function MapLibreDeckViewport({
         .addTo(map);
       markersRef.current.push(marker);
     }
-  }, [filteredHazards, currentCity, calibratedTimeOffsetMs, viewMode]);
+  }, [filteredHazards, currentCity, calibratedTimeOffsetMs, viewMode, compactLayout]);
 
   // Deck.gl Smaller Compact Hazard Markers + Live Wind Vectors
   useEffect(() => {
@@ -1250,18 +1513,23 @@ function MapLibreDeckViewport({
         getLineColor: theme === 'light' ? [15, 23, 42, 220] : [255, 255, 255, 215],
         getRadius: (d) => {
           if (d.categoryGroup === 'seismic' && d.magnitude) {
-            return Math.max(4000, d.magnitude * 1500);
+            return Math.max(2200, d.magnitude * 900);
           }
-          return d.alertLevel === 'red' ? 9500 : 6500;
+          return d.alertLevel === 'red' ? 5000 : 3400;
         },
         radiusUnits: 'meters',
-        radiusMinPixels: 3.5,
-        radiusMaxPixels: 10,
-        lineWidthMinPixels: 1,
+        radiusMinPixels: 2,
+        radiusMaxPixels: 5.5,
+        lineWidthMinPixels: 0.75,
         stroked: true,
         filled: true,
         pickable: true,
         onHover: (info) => {
+          if (lastTouchInputRef.current || !canUseHoverPreview(latestPropsRef.current.compactLayout)) {
+            hoveredHazardRef.current = null;
+            setHoverInfo(null);
+            return;
+          }
           hoveredHazardRef.current = info.object ?? null;
           if (info.object) {
             setHoverInfo({ x: info.x, y: info.y, hazard: info.object });
@@ -1395,7 +1663,7 @@ function MapLibreDeckViewport({
       />
 
       {/* Live rubber-band tooltip while moving mouse after placing Point A */}
-      {rulerActive && rulerPoints.pointA && !rulerPoints.pointB && hoverRulerCoord && liveDistanceKm !== null && liveBearing !== null && (
+      {canUseHoverPreview(compactLayout) && rulerActive && rulerPoints.pointA && !rulerPoints.pointB && hoverRulerCoord && liveDistanceKm !== null && liveBearing !== null && (
         <div
           className="absolute z-30 pointer-events-none px-2.5 py-1 rounded-md bg-slate-950/95 border border-amber-500/70 text-[11px] font-mono-tabular text-amber-200 shadow-lg whitespace-nowrap"
           style={{
@@ -1429,7 +1697,7 @@ function MapLibreDeckViewport({
         </div>
       )}
 
-      {hoveredSettlement && !hoverInfo && !(rulerActive && (!rulerPoints.pointA || !rulerPoints.pointB)) && (
+      {canUseHoverPreview(compactLayout) && hoveredSettlement && !hoverInfo && !(rulerActive && (!rulerPoints.pointA || !rulerPoints.pointB)) && (
         <div
           role="tooltip"
           className="absolute z-30 pointer-events-none px-2.5 py-1 rounded-md bg-slate-950/92 border border-cyan-500/50 shadow-lg text-[11px] text-slate-100 flex items-center gap-1.5 whitespace-nowrap"
@@ -1446,7 +1714,7 @@ function MapLibreDeckViewport({
         </div>
       )}
 
-      {hoverInfo && !(rulerActive && (!rulerPoints.pointA || !rulerPoints.pointB)) && (
+      {canUseHoverPreview(compactLayout) && hoverInfo && !(rulerActive && (!rulerPoints.pointA || !rulerPoints.pointB)) && (
         <div
           role="tooltip"
           className="absolute z-30 pointer-events-none max-w-xs px-3 py-2 rounded-lg bg-slate-950/95 border border-slate-700 shadow-xl text-xs text-slate-100"
@@ -1479,6 +1747,7 @@ function LeafletFallbackMap({
   userLocation,
   theme,
   viewMode,
+  compactLayout = false,
   activeRadius,
   layers,
   hazards,
@@ -1506,6 +1775,14 @@ function LeafletFallbackMap({
   const globeRotRef = useRef({ rotX: -0.3, rotY: -2.2, targetX: -0.3, targetY: -2.2, radius: 220 });
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchDistRef = useRef<number | null>(null);
+  const lockedTargetRef = useRef<{ lat: number; lng: number } | null>(null);
+  const isDraggingRef = useRef(false);
+
+  const applyLeafletZoomLock = useCallback((map: L.Map, locked: boolean) => {
+    map.options.scrollWheelZoom = locked ? 'center' : true;
+    map.options.touchZoom = locked ? 'center' : true;
+    map.options.doubleClickZoom = locked ? 'center' : true;
+  }, []);
 
   const onProbeRef = useRef(onProbeCoordinate);
   onProbeRef.current = onProbeCoordinate;
@@ -1580,6 +1857,39 @@ function LeafletFallbackMap({
     });
     ro.observe(el);
 
+    map.on('dragstart', () => {
+      isDraggingRef.current = true;
+      if (lockedTargetRef.current) {
+        lockedTargetRef.current = null;
+        applyLeafletZoomLock(map, false);
+      }
+    });
+    map.on('dragend', () => {
+      isDraggingRef.current = false;
+    });
+    map.on('zoomend', () => {
+      const target = lockedTargetRef.current;
+      if (!target || isDraggingRef.current) return;
+      const zoom = map.getZoom();
+      if (zoom < 3) return;
+      const bounds = map.getBounds();
+      const canCenterLat = bounds.getNorth() < 82 && bounds.getSouth() > -82;
+      const safeLat = clampMercatorLat(target.lat).lat;
+      const c = map.getCenter();
+      const centerPt = map.latLngToContainerPoint(c);
+      const targetPt = map.latLngToContainerPoint([safeLat, target.lng]);
+      const dx = Math.abs(centerPt.x - targetPt.x);
+      const dy = Math.abs(centerPt.y - targetPt.y);
+      const needsLng = dx > 8;
+      const needsLat = canCenterLat && dy > 8;
+      if (needsLng || needsLat) {
+        map.panTo([needsLat ? safeLat : c.lat, needsLng ? target.lng : c.lng], {
+          animate: true,
+          duration: 0.65,
+          easeLinearity: 0.18,
+        });
+      }
+    });
     map.on('moveend', syncVisible);
     map.on('resize', resizeWindOnly);
     map.on('contextmenu', (e) => {
@@ -1612,6 +1922,14 @@ function LeafletFallbackMap({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (probeCoords !== null) return;
+    lockedTargetRef.current = null;
+    if (leafletMapRef.current) {
+      applyLeafletZoomLock(leafletMapRef.current, false);
+    }
+  }, [probeCoords, applyLeafletZoomLock]);
 
   // Update radii circles
   useEffect(() => {
@@ -1732,15 +2050,16 @@ function LeafletFallbackMap({
       const icon = L.divIcon({
         className: 'bg-transparent border-0',
         html: hazard
-          ? `<div style="cursor:default;width:18px;height:18px;border-radius:50%;background:${hazard.color};border:1.5px solid #fff;display:flex;align-items:center;justify-content:center;font-size:10px;">${hazard.icon}</div>`
-          : `<div style="cursor:default;width:10px;height:10px;border-radius:50%;background:#3b82f6;border:1.5px solid #fff;"></div>`,
-        iconSize: hazard ? [18, 18] : [10, 10],
-        iconAnchor: hazard ? [9, 9] : [5, 5],
+          ? `<div style="cursor:default;width:13px;height:13px;border-radius:50%;background:${hazard.color};border:1px solid #fff;display:flex;align-items:center;justify-content:center;font-size:8px;">${hazard.icon}</div>`
+          : `<div style="cursor:default;width:6px;height:6px;border-radius:50%;background:#3b82f6;border:1px solid #fff;"></div>`,
+        iconSize: hazard ? [13, 13] : [6, 6],
+        iconAnchor: hazard ? [6.5, 6.5] : [3, 3],
       });
 
-      const m = L.marker([safeLat, city.lng], { icon })
-        .addTo(map)
-        .bindTooltip(`${city.flag} ${city.name} · ${tInfo.shortTime}`);
+      const m = L.marker([safeLat, city.lng], { icon }).addTo(map);
+      if (canUseHoverPreview(compactLayout)) {
+        m.bindTooltip(`${city.flag} ${city.name} · ${tInfo.shortTime}`);
+      }
       m.on('click', () => {
         const { rulerActive: ra, rulerPoints: rp } = latestRef.current;
         if (ra || (rp.pointA && rp.pointB)) {
@@ -1757,13 +2076,14 @@ function LeafletFallbackMap({
       const safeLat = clampMercatorLat(h.lat).lat;
       const icon = L.divIcon({
         className: 'bg-transparent border-0',
-        html: `<div style="width:9px;height:9px;border-radius:50%;background:${h.color};border:1px solid #fff;opacity:0.88;"></div>`,
-        iconSize: [9, 9],
-        iconAnchor: [4.5, 4.5],
+        html: `<div style="width:5px;height:5px;border-radius:50%;background:${h.color};border:1px solid #fff;opacity:0.88;"></div>`,
+        iconSize: [5, 5],
+        iconAnchor: [2.5, 2.5],
       });
-      const hm = L.marker([safeLat, h.lng], { icon })
-        .addTo(map)
-        .bindTooltip(`${h.source}: ${h.title}`);
+      const hm = L.marker([safeLat, h.lng], { icon }).addTo(map);
+      if (canUseHoverPreview(compactLayout)) {
+        hm.bindTooltip(`${h.source}: ${h.title}`);
+      }
       hm.on('click', () => {
         const { rulerActive: ra, rulerPoints: rp } = latestRef.current;
         if (ra || (rp.pointA && rp.pointB)) {
@@ -1774,7 +2094,7 @@ function LeafletFallbackMap({
       });
       markersRef.current.push(hm);
     }
-  }, [filteredHazards, calibratedTimeOffsetMs]);
+  }, [filteredHazards, calibratedTimeOffsetMs, compactLayout]);
 
   // Handle imperative commands
   useEffect(() => {
@@ -1785,25 +2105,51 @@ function LeafletFallbackMap({
       const rawLat = command.lat ?? pc?.lat ?? 18;
       const rawLng = command.lng ?? pc?.lng ?? 10;
       const lat = clampMercatorLat(rawLat).lat;
+      lockedTargetRef.current = { lat: rawLat, lng: rawLng };
+      applyLeafletZoomLock(map, true);
       map.stop();
-      map.flyTo([lat, rawLng], command.zoom ?? 7, { animate: true, duration: 0.75 });
+      map.flyTo([lat, rawLng], command.zoom ?? 7, { animate: true, duration: 0.95, easeLinearity: 0.18 });
       globeRotRef.current.targetX = -(rawLat * Math.PI) / 180;
       globeRotRef.current.targetY = -(rawLng * Math.PI) / 180;
       if (command.zoom && command.zoom >= 10) {
         globeRotRef.current.radius = Math.min(360, globeRotRef.current.radius + 70);
       }
     } else if (command.type === 'seeAll') {
+      lockedTargetRef.current = null;
+      applyLeafletZoomLock(map, false);
       const overviewZoom = (mapElRef.current?.clientWidth ?? 1280) < 640 ? 1 : 2;
       map.stop();
-      map.flyTo([15, 10], overviewZoom, { animate: true, duration: 0.9 });
+      map.flyTo([15, 10], overviewZoom, { animate: true, duration: 1.0, easeLinearity: 0.18 });
     } else if (command.type === 'zoomIn') {
-      if (vm === '3D') globeRotRef.current.radius = Math.min(360, globeRotRef.current.radius + 28);
-      else map.zoomIn(1);
+      if (vm === '3D') {
+        globeRotRef.current.radius = Math.min(360, globeRotRef.current.radius + 28);
+      } else if (lockedTargetRef.current) {
+        const safeLat = clampMercatorLat(lockedTargetRef.current.lat).lat;
+        const nextZoom = Math.min(map.getMaxZoom(), map.getZoom() + 1);
+        map.flyTo([safeLat, lockedTargetRef.current.lng], nextZoom, {
+          animate: true,
+          duration: 0.62,
+          easeLinearity: 0.18,
+        });
+      } else {
+        map.zoomIn(1);
+      }
     } else if (command.type === 'zoomOut') {
-      if (vm === '3D') globeRotRef.current.radius = Math.max(140, globeRotRef.current.radius - 28);
-      else map.zoomOut(1);
+      if (vm === '3D') {
+        globeRotRef.current.radius = Math.max(140, globeRotRef.current.radius - 28);
+      } else if (lockedTargetRef.current) {
+        const safeLat = clampMercatorLat(lockedTargetRef.current.lat).lat;
+        const nextZoom = Math.max(map.getMinZoom(), map.getZoom() - 1);
+        map.flyTo([safeLat, lockedTargetRef.current.lng], nextZoom, {
+          animate: true,
+          duration: 0.62,
+          easeLinearity: 0.18,
+        });
+      } else {
+        map.zoomOut(1);
+      }
     }
-  }, [command]);
+  }, [command, applyLeafletZoomLock]);
 
   // Paused / non-random #windCanvas loop (active ONLY in 2D + windArrows enabled)
   useEffect(() => {
@@ -1924,7 +2270,7 @@ function LeafletFallbackMap({
           const py = cy - y2 * g.radius;
           const isSelectedCity = currentCity !== null && c.name === currentCity.name;
           ctx.beginPath();
-          ctx.arc(px, py, isSelectedCity ? 6 : 4, 0, Math.PI * 2);
+          ctx.arc(px, py, isSelectedCity ? 4 : 2.2, 0, Math.PI * 2);
           ctx.fillStyle = isSelectedCity ? '#06b6d4' : '#3b82f6';
           ctx.fill();
           ctx.font = '11px Inter, sans-serif';
@@ -1988,6 +2334,10 @@ function LeafletFallbackMap({
                 }
                 pinchDistRef.current = dist;
               } else {
+                if (lockedTargetRef.current) {
+                  lockedTargetRef.current = null;
+                  if (leafletMapRef.current) applyLeafletZoomLock(leafletMapRef.current, false);
+                }
                 globeRotRef.current.targetY += dx * 0.006;
                 globeRotRef.current.targetX = Math.max(
                   -1.45,

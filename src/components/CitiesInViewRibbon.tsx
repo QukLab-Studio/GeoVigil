@@ -1,5 +1,5 @@
 import { Clock, Pause, Play } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { CityHub, HazardEvent } from '../types/radar';
 import { ALL_CITIES, findHazardsNear, getCityLocalTime, sortCitiesCapitalsFirst } from '../data/regions';
 import { useViewportTooltip } from './ViewportTooltip';
@@ -14,7 +14,7 @@ interface CitiesInViewProps {
   onChangeScrollSpeed: (speed: number) => void;
 }
 
-export function CitiesInViewList({
+export const CitiesInViewList = memo(function CitiesInViewList({
   visibleCityNames,
   currentCity,
   hazards,
@@ -108,9 +108,9 @@ export function CitiesInViewList({
       {tooltipPortal}
     </div>
   );
-}
+});
 
-export default function CitiesInViewRibbon({
+const CitiesInViewRibbon = memo(function CitiesInViewRibbon({
   visibleCityNames,
   currentCity,
   hazards,
@@ -126,7 +126,34 @@ export default function CitiesInViewRibbon({
 
   const [paused, setPaused] = useState(false);
   const [hoverPaused, setHoverPaused] = useState(false);
+  const [minuteKey, setMinuteKey] = useState(() => Math.floor(Date.now() / 60000));
   const { tipHandlers, hideTip, tooltipPortal } = useViewportTooltip();
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const next = Math.floor(Date.now() / 60000);
+      setMinuteKey((prev) => (prev === next ? prev : next));
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const preparedEntries = useMemo(() => {
+    void minuteKey;
+    return citiesInView.map((city) => {
+      const t = getCityLocalTime(city, calibratedTimeOffsetMs);
+      const nearby = findHazardsNear(city.lat, city.lng, hazards, 160);
+      const primaryHazard = nearby[0] ?? null;
+      const shortTip = `${city.name}, ${city.country} · ${t.shortTime} (${city.utcOffset})${
+        primaryHazard ? ` · ${primaryHazard.title}` : ''
+      }`;
+      return {
+        city,
+        shortTime: t.shortTime,
+        primaryHazard,
+        shortTip,
+      };
+    });
+  }, [citiesInView, hazards, calibratedTimeOffsetMs, minuteKey]);
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const unitRef = useRef<HTMLDivElement | null>(null);
@@ -143,19 +170,22 @@ export default function CitiesInViewRibbon({
   useEffect(() => {
     const measure = () => {
       if (unitRef.current) {
-        unitWidthRef.current = unitRef.current.offsetWidth;
+        const nextWidth = unitRef.current.getBoundingClientRect().width;
+        if (nextWidth > 0) {
+          unitWidthRef.current = nextWidth;
+        }
       }
     };
     measure();
     const ro = new ResizeObserver(measure);
     if (unitRef.current) ro.observe(unitRef.current);
     return () => ro.disconnect();
-  }, [citiesInView, repeatCopies]);
+  }, [preparedEntries, repeatCopies]);
 
   useEffect(() => {
     offsetRef.current = 0;
     if (trackRef.current) {
-      trackRef.current.style.transform = 'translate3d(0, 0, 0)';
+      trackRef.current.style.transform = 'translate3d(0px, 0, 0)';
     }
   }, [citiesInView.length]);
 
@@ -165,15 +195,15 @@ export default function CitiesInViewRibbon({
     let lastTs = performance.now();
 
     const step = (now: number) => {
-      const dt = Math.min(0.1, Math.max(0, (now - lastTs) / 1000));
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
-      const unitWidth = unitWidthRef.current || unitRef.current?.offsetWidth || 0;
+      const unitWidth = unitWidthRef.current || unitRef.current?.getBoundingClientRect().width || 0;
       if (!isPausedRef.current && unitWidth > 0 && trackRef.current) {
         // Level 1 (slowest) = 14 px/s, Level 15 (fastest) = 210 px/s
         const pxPerSec = 14 + (Math.max(1, Math.min(15, speedRef.current)) - 1) * 14;
         offsetRef.current = (offsetRef.current + pxPerSec * dt) % unitWidth;
-        trackRef.current.style.transform = `translate3d(-${offsetRef.current.toFixed(2)}px, 0, 0)`;
+        trackRef.current.style.transform = `translate3d(-${offsetRef.current.toFixed(3)}px, 0, 0)`;
       }
       rafId = requestAnimationFrame(step);
     };
@@ -246,7 +276,11 @@ export default function CitiesInViewRibbon({
             onFocus={() => setHoverPaused(true)}
             onBlur={() => setHoverPaused(false)}
           >
-            <div ref={trackRef} className="flex items-center w-max will-change-transform">
+            <div
+              ref={trackRef}
+              className="flex items-center w-max will-change-transform"
+              style={{ backfaceVisibility: 'hidden' }}
+            >
               {Array.from({ length: repeatCopies }, (_, copyIdx) => (
                 <div
                   key={copyIdx}
@@ -254,14 +288,8 @@ export default function CitiesInViewRibbon({
                   aria-hidden={copyIdx > 0}
                   className="flex items-center gap-1.5 pr-1.5 shrink-0"
                 >
-                  {citiesInView.map((city) => {
-                    const t = getCityLocalTime(city, calibratedTimeOffsetMs);
-                    const nearby = findHazardsNear(city.lat, city.lng, hazards, 160);
-                    const primaryHazard = nearby[0] ?? null;
+                  {preparedEntries.map(({ city, shortTime, primaryHazard, shortTip }) => {
                     const isSelected = currentCity !== null && city.name === currentCity.name;
-                    const shortTip = `${city.name}, ${city.country} · ${t.shortTime} (${city.utcOffset})${
-                      primaryHazard ? ` · ${primaryHazard.title}` : ''
-                    }`;
 
                     return (
                       <button
@@ -287,7 +315,7 @@ export default function CitiesInViewRibbon({
                             {primaryHazard.icon}
                           </span>
                         )}
-                        <span className="font-mono-tabular text-[10px] text-cyan-300">{t.shortTime}</span>
+                        <span className="font-mono-tabular text-[10px] text-cyan-300">{shortTime}</span>
                       </button>
                     );
                   })}
@@ -300,4 +328,6 @@ export default function CitiesInViewRibbon({
       {tooltipPortal}
     </>
   );
-}
+});
+
+export default CitiesInViewRibbon;

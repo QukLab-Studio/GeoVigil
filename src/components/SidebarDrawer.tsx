@@ -62,7 +62,6 @@ interface SidebarDrawerProps {
   loadingHazards: boolean;
   isAutoSyncedTime: boolean;
   calibratedTimeOffsetMs: number;
-  deviceLocalTimeText: string;
   timeInputValue: string;
   onTimeInputChange: (value: string) => void;
   onSyncDeviceClock: () => void;
@@ -147,7 +146,6 @@ export default function SidebarDrawer({
   loadingHazards,
   isAutoSyncedTime,
   calibratedTimeOffsetMs,
-  deviceLocalTimeText,
   timeInputValue,
   onTimeInputChange,
   onSyncDeviceClock,
@@ -285,6 +283,14 @@ export default function SidebarDrawer({
     [filteredRegions]
   );
 
+  const [drawerNowMs, setDrawerNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!open) return;
+    setDrawerNowMs(Date.now());
+    const id = window.setInterval(() => setDrawerNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [open]);
+
   const calibSummary = useMemo(() => {
     const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Device Time';
     const offsetMin = -new Date().getTimezoneOffset();
@@ -293,11 +299,23 @@ export default function SidebarDrawer({
     const mins = Math.abs(offsetMin) % 60;
     const utcStr = `UTC${sign}${hrs}${mins > 0 ? `:${String(mins).padStart(2, '0')}` : ''}`;
     if (isAutoSyncedTime || Math.abs(calibratedTimeOffsetMs) < 1500) {
-      return `${utcStr} · ${tzName} · Auto-Synced (${deviceLocalTimeText})`;
+      let localStr: string;
+      try {
+        localStr = new Intl.DateTimeFormat(undefined, {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false,
+          timeZoneName: 'short',
+        }).format(new Date(drawerNowMs));
+      } catch {
+        localStr = new Date(drawerNowMs).toTimeString().slice(0, 8);
+      }
+      return `${utcStr} · ${tzName} · Auto-Synced (${localStr})`;
     }
     const deltaHrs = (calibratedTimeOffsetMs / 3600000).toFixed(1);
     return `${utcStr} · Manual calibration (${Number(deltaHrs) >= 0 ? '+' : ''}${deltaHrs}h offset)`;
-  }, [isAutoSyncedTime, calibratedTimeOffsetMs, deviceLocalTimeText]);
+  }, [isAutoSyncedTime, calibratedTimeOffsetMs, drawerNowMs]);
 
   const toggleRegion = (name: string) => {
     setExpandedRegions((prev) => ({ ...prev, [name]: !prev[name] }));

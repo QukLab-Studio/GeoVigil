@@ -1,4 +1,4 @@
-import { ChevronDown, CloudSun, Globe2, LocateFixed, Radar, Ruler, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, CloudSun, Globe2, LocateFixed, Radar, Ruler, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AboutDisclaimerModal from './components/AboutDisclaimerModal';
 import AuthGateModal from './components/AuthGateModal';
@@ -97,28 +97,6 @@ function formatDatetimeLocalValue(ms: number): string {
   )}`;
 }
 
-function formatUtcClock(ms: number): string {
-  const d = new Date(ms);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC`;
-}
-
-function formatDeviceLocalClock(ms: number): string {
-  const d = new Date(ms);
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-      timeZoneName: 'short',
-    }).format(d);
-  } catch {
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  }
-}
-
 function detectCompactLayout(): boolean {
   if (typeof window === 'undefined') return false;
   if (window.innerWidth < 1280) return true;
@@ -140,9 +118,7 @@ export default function App() {
   const [fontFamily, setFontFamily] = useState<FontFamilyChoice>(
     () => initialPrefs.fontFamily ?? 'inter'
   );
-  const [hudMinimized, setHudMinimized] = useState<boolean>(
-    () => initialPrefs.hudMinimized ?? true
-  );
+  const [hudMinimized, setHudMinimized] = useState<boolean>(true);
   // Always start in daylight (Light) mode on every load
   const [theme, setTheme] = useState<ThemeMode>('light');
   const [billboardSpeed, setBillboardSpeed] = useState<number>(() => {
@@ -186,10 +162,6 @@ export default function App() {
   const [isAutoSyncedTime, setIsAutoSyncedTime] = useState(true);
   const [calibratedTimeOffsetMs, setCalibratedTimeOffsetMs] = useState(0);
   const [timeInputValue, setTimeInputValue] = useState(() => formatDatetimeLocalValue(Date.now()));
-  const [utcClockText, setUtcClockText] = useState(() => formatUtcClock(Date.now()));
-  const [deviceLocalTimeText, setDeviceLocalTimeText] = useState(() =>
-    formatDeviceLocalClock(Date.now())
-  );
 
   const [usgsFeed, setUsgsFeed] = useState('24h');
   const [minMag, setMinMag] = useState(4.5);
@@ -220,8 +192,9 @@ export default function App() {
   const [locationConsentMode, setLocationConsentMode] = useState<
     'closed' | LocationConsentContext
   >('startup');
-  const [meteoExpanded, setMeteoExpanded] = useState(true);
+  const [meteoExpanded, setMeteoExpanded] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<MobileSheet>('none');
+  const [bottomDockMinimized, setBottomDockMinimized] = useState(true);
   const [selectedHazard, setSelectedHazard] = useState<HazardEvent | null>(null);
   const [visibleCityNames, setVisibleCityNames] = useState<string[]>(() =>
     ALL_CITIES.map((c) => c.name)
@@ -288,6 +261,9 @@ export default function App() {
     setSelectedHazard(null);
     setMapSearchOpen(false);
     setMobileSheet('none');
+    setBottomDockMinimized(true);
+    setMeteoExpanded(false);
+    setHudMinimized(true);
     setCurrentCity(null);
     setProbeCoords(null);
     setIsCustomProbe(false);
@@ -360,21 +336,17 @@ export default function App() {
     }
   }, [fontSize, fontFamily, hudMinimized, theme, billboardSpeed, hazardRefreshMin]);
 
-  // Continuously auto-sync UTC + Device Local Clock
+  // Keep datetime-local calibration input aligned at minute boundaries without 1s App re-renders
   useEffect(() => {
-    const update = () => {
-      const targetMs = Date.now() + (isAutoSyncedTime ? 0 : calibratedTimeOffsetMs);
-      setUtcClockText(formatUtcClock(targetMs));
-      setDeviceLocalTimeText(formatDeviceLocalClock(targetMs));
-      if (isAutoSyncedTime) {
-        const nextMinuteStr = formatDatetimeLocalValue(targetMs);
-        setTimeInputValue((prev) => (prev === nextMinuteStr ? prev : nextMinuteStr));
-      }
+    if (!isAutoSyncedTime) return;
+    const syncMinute = () => {
+      const nextMinuteStr = formatDatetimeLocalValue(Date.now());
+      setTimeInputValue((prev) => (prev === nextMinuteStr ? prev : nextMinuteStr));
     };
-    update();
-    const timer = window.setInterval(update, 1000);
+    syncMinute();
+    const timer = window.setInterval(syncMinute, 15000);
     return () => window.clearInterval(timer);
-  }, [isAutoSyncedTime, calibratedTimeOffsetMs]);
+  }, [isAutoSyncedTime]);
 
   // Escape key cancels A-to-B distance ruler
   useEffect(() => {
@@ -757,7 +729,8 @@ export default function App() {
   const handleResetApp = useCallback(() => {
     setViewMode('2D');
     setHudMinimized(true);
-    setMeteoExpanded(true);
+    setMeteoExpanded(false);
+    setBottomDockMinimized(true);
     setSidebarOpen(false);
     setAboutOpen(false);
     setSelectedHazard(null);
@@ -853,6 +826,14 @@ export default function App() {
     setLocationConsentMode('closed');
   }, []);
 
+  const handleSelectHazard = useCallback((hazard: HazardEvent) => {
+    setSelectedHazard(hazard);
+  }, []);
+
+  const handleChangeBillboardSpeed = useCallback((speed: number) => {
+    setBillboardSpeed(Math.max(1, Math.min(15, speed)));
+  }, []);
+
   const visibleHazards = useMemo(() => {
     return hazards.filter((h) => {
       if (h.categoryGroup === 'seismic') return layers.seismic;
@@ -918,11 +899,10 @@ export default function App() {
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         isAutoSyncedTime={isAutoSyncedTime}
-        deviceLocalTimeText={deviceLocalTimeText}
         timeInputValue={timeInputValue}
         onTimeInputChange={handleTimeInputChange}
         onSyncDeviceClock={handleSyncDeviceClock}
-        utcClockText={utcClockText}
+        calibratedTimeOffsetMs={calibratedTimeOffsetMs}
         sources={sources}
         loadingHazards={loadingHazards}
         onOpenAbout={() => setAboutOpen(true)}
@@ -938,6 +918,7 @@ export default function App() {
             userLocation={userLocation}
             theme={theme}
             viewMode={viewMode}
+            compactLayout={compactLayout}
             activeRadius={activeRadius}
             layers={layers}
             hazards={hazards}
@@ -950,7 +931,7 @@ export default function App() {
             onCancelRuler={handleCancelRuler}
             onSelectCity={handleSelectCity}
             onProbeCoordinate={handleProbeCoordinate}
-            onSelectHazard={(hazard) => setSelectedHazard(hazard)}
+            onSelectHazard={handleSelectHazard}
             onVisibleCitiesChange={setVisibleCityNames}
           />
 
@@ -965,7 +946,7 @@ export default function App() {
                   calibratedTimeOffsetMs={effectiveOffsetMs}
                   onSelectCity={handleSelectCity}
                   scrollSpeed={billboardSpeed}
-                  onChangeScrollSpeed={(s) => setBillboardSpeed(Math.max(1, Math.min(15, s)))}
+                  onChangeScrollSpeed={handleChangeBillboardSpeed}
                 />
               </div>
 
@@ -1143,7 +1124,7 @@ export default function App() {
         )}
 
         {/* Mobile & Tablet Bottom Sheet Drawer (Portrait & Landscape) */}
-        {compactLayout && mobileSheet !== 'none' && (
+        {compactLayout && !bottomDockMinimized && mobileSheet !== 'none' && (
           <div
             className={`absolute inset-x-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-[min(680px,calc(100%-24px))] md:border-x bottom-[56px] z-30 bg-slate-950/98 backdrop-blur-xl border-t border-slate-700/80 rounded-t-2xl shadow-2xl flex flex-col ${
               mobileSheet === 'lens'
@@ -1198,7 +1179,7 @@ export default function App() {
                     hasRulerMeasurement={Boolean(ruler.pointA && ruler.pointB)}
                     onToggleRuler={handleToggleRuler}
                     nearbyThreats={nearby50Km}
-                    onSelectHazard={(hazard) => setSelectedHazard(hazard)}
+                    onSelectHazard={handleSelectHazard}
                   />
                 </div>
               )}
@@ -1214,7 +1195,7 @@ export default function App() {
                   onRetryWeather={() => setWeatherRefreshNonce((n) => n + 1)}
                   calibratedTimeOffsetMs={effectiveOffsetMs}
                   nearbyHazard={nearestRegionalHazard}
-                  onSelectHazard={(hazard) => setSelectedHazard(hazard)}
+                  onSelectHazard={handleSelectHazard}
                 />
               )}
 
@@ -1227,7 +1208,7 @@ export default function App() {
                     calibratedTimeOffsetMs={effectiveOffsetMs}
                     onSelectCity={handleSelectCity}
                     scrollSpeed={billboardSpeed}
-                    onChangeScrollSpeed={(s) => setBillboardSpeed(Math.max(1, Math.min(15, s)))}
+                    onChangeScrollSpeed={handleChangeBillboardSpeed}
                   />
                 </div>
               )}
@@ -1235,11 +1216,27 @@ export default function App() {
           </div>
         )}
 
+        {/* Mobile & Tablet Minimized Bottom Menu Handle (Portrait & Landscape) */}
+        {compactLayout && bottomDockMinimized && (
+          <div className="pointer-events-none absolute bottom-2 inset-x-0 z-30 flex justify-center pb-[env(safe-area-inset-bottom)]">
+            <button
+              type="button"
+              onClick={() => setBottomDockMinimized(false)}
+              aria-expanded={false}
+              aria-label="Open bottom radar panels"
+              className="pointer-events-auto min-h-[38px] px-3.5 py-1.5 rounded-xl bg-slate-950/92 hover:bg-slate-900 border border-slate-800 hover:border-cyan-500/60 text-slate-200 hover:text-cyan-300 shadow-xl backdrop-blur-md flex items-center gap-2 text-[11px] font-semibold cursor-pointer transition-colors"
+            >
+              <ChevronUp className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+              <span>Radar Lens · Weather · In View</span>
+            </button>
+          </div>
+        )}
+
         {/* Mobile & Tablet Bottom Navigation Bar (Portrait & Landscape) */}
-        {compactLayout && (
+        {compactLayout && !bottomDockMinimized && (
           <nav
             aria-label="Mobile and tablet radar panels"
-            className="shrink-0 h-[56px] pb-[env(safe-area-inset-bottom)] bg-slate-950/96 border-t border-slate-800 grid grid-cols-3 z-30"
+            className="shrink-0 relative h-[56px] pb-[env(safe-area-inset-bottom)] bg-slate-950/96 border-t border-slate-800 grid grid-cols-[1fr_1fr_1fr_auto] z-30"
           >
             <button
               type="button"
@@ -1288,6 +1285,19 @@ export default function App() {
               <Globe2 className="w-4 h-4" aria-hidden="true" />
               <span>In View ({visibleCityNames.length})</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMobileSheet('none');
+                setBottomDockMinimized(true);
+              }}
+              aria-label="Minimize bottom menu bar"
+              title="Minimize bottom menu"
+              className="w-10 min-h-[44px] border-l border-slate-800/80 flex items-center justify-center text-slate-400 hover:text-cyan-300 hover:bg-slate-900/70 transition-colors cursor-pointer"
+            >
+              <ChevronDown className="w-4 h-4" aria-hidden="true" />
+            </button>
           </nav>
         )}
       </main>
@@ -1335,7 +1345,6 @@ export default function App() {
         loadingHazards={loadingHazards}
         isAutoSyncedTime={isAutoSyncedTime}
         calibratedTimeOffsetMs={effectiveOffsetMs}
-        deviceLocalTimeText={deviceLocalTimeText}
         timeInputValue={timeInputValue}
         onTimeInputChange={handleTimeInputChange}
         onSyncDeviceClock={handleSyncDeviceClock}
@@ -1346,7 +1355,7 @@ export default function App() {
         theme={theme}
         onChangeTheme={setTheme}
         billboardSpeed={billboardSpeed}
-        onChangeBillboardSpeed={(s) => setBillboardSpeed(Math.max(1, Math.min(15, s)))}
+        onChangeBillboardSpeed={handleChangeBillboardSpeed}
         onOpenAbout={() => setAboutOpen(true)}
       />
 

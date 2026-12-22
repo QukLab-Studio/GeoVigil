@@ -20,6 +20,54 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FeedSourceStatus, ThemeMode, ViewMode } from '../types/radar';
 import { useViewportTooltip } from './ViewportTooltip';
 
+function formatUtcClock(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC`;
+}
+
+function formatDeviceLocalClock(ms: number): string {
+  const d = new Date(ms);
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+      timeZoneName: 'short',
+    }).format(d);
+  } catch {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+}
+
+function LiveHeaderClock({
+  isAutoSyncedTime,
+  calibratedTimeOffsetMs,
+}: {
+  isAutoSyncedTime: boolean;
+  calibratedTimeOffsetMs: number;
+}) {
+  const offset = isAutoSyncedTime ? 0 : calibratedTimeOffsetMs;
+  const [tickMs, setTickMs] = useState(() => Date.now() + offset);
+
+  useEffect(() => {
+    setTickMs(Date.now() + offset);
+    const id = window.setInterval(() => setTickMs(Date.now() + offset), 1000);
+    return () => window.clearInterval(id);
+  }, [offset]);
+
+  return (
+    <>
+      <span className="text-[11px] font-semibold text-cyan-300">
+        {formatDeviceLocalClock(tickMs)}
+      </span>
+      <span className="text-[9px] text-slate-400">{formatUtcClock(tickMs)}</span>
+    </>
+  );
+}
+
 interface HeaderBarProps {
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
@@ -38,11 +86,10 @@ interface HeaderBarProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
   isAutoSyncedTime: boolean;
-  deviceLocalTimeText: string;
   timeInputValue: string;
   onTimeInputChange: (value: string) => void;
   onSyncDeviceClock: () => void;
-  utcClockText: string;
+  calibratedTimeOffsetMs: number;
   sources: FeedSourceStatus[];
   loadingHazards: boolean;
   onOpenAbout: () => void;
@@ -67,11 +114,10 @@ export default function HeaderBar({
   theme,
   onToggleTheme,
   isAutoSyncedTime,
-  deviceLocalTimeText,
   timeInputValue,
   onTimeInputChange,
   onSyncDeviceClock,
-  utcClockText,
+  calibratedTimeOffsetMs,
   sources,
   loadingHazards,
   onOpenAbout,
@@ -523,8 +569,10 @@ export default function HeaderBar({
                   : 'Manual clock calibration active'
               )}
             >
-              <span className="text-[11px] font-semibold text-cyan-300">{deviceLocalTimeText}</span>
-              <span className="text-[9px] text-slate-400">{utcClockText}</span>
+              <LiveHeaderClock
+                isAutoSyncedTime={isAutoSyncedTime}
+                calibratedTimeOffsetMs={calibratedTimeOffsetMs}
+              />
             </div>
           </div>
 
