@@ -162,6 +162,16 @@ export function MeteorologistContent({
             </div>
           </div>
         </div>
+        <div className="pt-1 border-t border-slate-800/80 text-[11px] text-slate-400">
+          <a
+            href="https://open-meteo.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-cyan-300 hover:text-cyan-200 underline underline-offset-2"
+          >
+            Weather data by Open-Meteo.com
+          </a>
+        </div>
       </div>
 
       {/* 3. Lifestyle & Commuter Guidance */}
@@ -215,12 +225,21 @@ export function MeteorologistContent({
           )}
         </div>
 
-        <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-800/80">
-          {!isCustomProbe && currentCity ? (
-            <span>Monitoring Desk: {currentCity.localNews}</span>
-          ) : (
-            <span>Telemetry Source: {weather.source} ({weather.timezone})</span>
+        <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-800/80 space-y-0.5">
+          {!isCustomProbe && currentCity && (
+            <div className="truncate">Monitoring Desk: {currentCity.localNews}</div>
           )}
+          <div>
+            <a
+              href="https://open-meteo.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-cyan-300 hover:text-cyan-200 underline underline-offset-2"
+            >
+              Weather data by Open-Meteo.com
+            </a>{' '}
+            · {weather.timezone}
+          </div>
         </div>
       </div>
     </div>
@@ -259,42 +278,54 @@ export default function MeteorologistPanel(props: MeteorologistPanelProps) {
       aria-label="Meteorologist Desk"
       className="flex flex-col shrink-0 bg-slate-950/96 border-t border-slate-800 z-20 shadow-[0_-10px_28px_rgba(0,0,0,0.45)]"
     >
-      <button
-        type="button"
-        onClick={onToggleExpand}
-        aria-expanded={expanded}
-        aria-controls="meteoPanelBody"
-        className="w-full h-[42px] px-4 bg-slate-900/75 hover:bg-slate-900 border-b border-slate-800/80 flex items-center justify-between gap-4 text-left cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400"
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-600 text-white px-2 py-0.5 rounded shrink-0">
-            Meteorologist Desk
-          </span>
-          <span className="text-xs sm:text-sm font-semibold text-white truncate">
-            {titleLabel}
-          </span>
-        </div>
+      <div className="w-full h-[42px] px-4 bg-slate-900/75 hover:bg-slate-900 border-b border-slate-800/80 flex items-center justify-between gap-3 transition-colors">
+        <button
+          type="button"
+          onClick={onToggleExpand}
+          aria-expanded={expanded}
+          aria-controls="meteoPanelBody"
+          className="flex-1 min-w-0 h-full flex items-center justify-between gap-4 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-600 text-white px-2 py-0.5 rounded shrink-0">
+              Meteorologist Desk
+            </span>
+            <span className="text-xs sm:text-sm font-semibold text-white truncate">
+              {titleLabel}
+            </span>
+          </div>
 
-        <div className="flex items-center gap-3 font-mono-tabular text-xs shrink-0">
-          <span className="text-cyan-300 hidden lg:inline">{dateTimeStr}</span>
-          {weather && (
-            <>
-              <span className="text-slate-200">
-                {weather.tempC}°C · {weather.desc}
-              </span>
-              {aqiTone && (
-                <span className={`${aqiTone.colorClass} font-semibold`}>
-                  AQI {weather.aqi} ({aqiTone.label})
+          <div className="flex items-center gap-3 font-mono-tabular text-xs shrink-0">
+            <span className="text-cyan-300 hidden lg:inline">{dateTimeStr}</span>
+            {weather && (
+              <>
+                <span className="text-slate-200">
+                  {weather.tempC}°C · {weather.desc}
                 </span>
-              )}
-            </>
-          )}
-          <ChevronUp
-            className={`w-4 h-4 text-slate-300 transition-transform ${expanded ? 'rotate-180' : ''}`}
-            aria-hidden="true"
-          />
-        </div>
-      </button>
+                {aqiTone && (
+                  <span className={`${aqiTone.colorClass} font-semibold`}>
+                    AQI {weather.aqi} ({aqiTone.label})
+                  </span>
+                )}
+              </>
+            )}
+            <ChevronUp
+              className={`w-4 h-4 text-slate-300 transition-transform ${expanded ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </div>
+        </button>
+        {weather && (
+          <a
+            href="https://open-meteo.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden sm:inline-block shrink-0 text-[11px] text-cyan-300 hover:text-cyan-200 underline underline-offset-2 whitespace-nowrap"
+          >
+            Weather data by Open-Meteo.com
+          </a>
+        )}
+      </div>
 
       {expanded && (
         <div id="meteoPanelBody" className="max-h-[42dvh] overflow-y-auto bg-slate-950/95">

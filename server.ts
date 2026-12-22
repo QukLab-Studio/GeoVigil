@@ -11,6 +11,7 @@ import type {
 } from './src/types/radar.ts';
 import {
   buildConfigStatusUniversal,
+  isValidUsgsFeed,
   loadEonetEventDetailUniversal,
   loadGeocodePayloadUniversal,
   loadHazardsPayloadUniversal,
@@ -58,17 +59,59 @@ interface CacheEntry<T> {
 }
 
 const hazardsCache = new Map<string, CacheEntry<HazardsApiResponse>>();
+const lastForceByIp = new Map<string, number>();
 const weatherCache = new Map<string, CacheEntry<WeatherTelemetry>>();
 const geocodeCache = new Map<string, CacheEntry<GeocodeResult[]>>();
 const eonetDetailCache = new Map<string, CacheEntry<EonetEventDetail>>();
 
 const HAZARDS_TTL_MS = 45 * 1000;
+const FORCE_REFRESH_COOLDOWN_MS = 60 * 1000;
 const WEATHER_TTL_MS = 10 * 60 * 1000;
 const GEOCODE_TTL_MS = 30 * 60 * 1000;
 const EONET_DETAIL_TTL_MS = 2 * 60 * 1000;
 
+const ALLOWED_CORS_ORIGINS = new Set<string>([
+  'https://geovigil.netlify.app',
+  'https://localhost',
+  'http://localhost',
+  'capacitor://localhost',
+  ...(!IS_PROD ? ['http://localhost:3000', 'http://127.0.0.1:3000'] : []),
+]);
+
+function extractClientIp(req: Request): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  const rawForwarded = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+  return (
+    rawForwarded?.split(',')[0]?.trim() ||
+    (typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'].trim() : '') ||
+    req.socket.remoteAddress ||
+    ''
+  )
+    .replace(/^::ffff:/, '')
+    .trim();
+}
+
 const app = express();
 app.use(express.json());
+
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  const originHeader = typeof req.headers.origin === 'string' ? req.headers.origin : null;
+  res.setHeader('Vary', 'Origin');
+  if (originHeader) {
+    if (!ALLOWED_CORS_ORIGINS.has(originHeader)) {
+      res.status(403).json({ error: 'Origin not allowed' });
+      return;
+    }
+    res.setHeader('Access-Control-Allow-Origin', originHeader);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
 
 app.get('/vendor/maplibre-gl-worker.mjs', (_req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
@@ -85,14 +128,36 @@ app.get('/api/config/status', (_req: Request, res: Response) => {
 });
 
 app.get('/api/hazards', async (req: Request, res: Response) => {
-  const rawFeed = typeof req.query.usgsFeed === 'string' ? req.query.usgsFeed : '24h';
+  const rawFeed = typeof req.query.usgsFeed === 'string' ? req.query.usgsFeed.trim() : '24h';
+  if (!isValidUsgsFeed(rawFeed)) {
+    res.status(400).json({ error: 'Invalid usgsFeed. Allowed values: 24h, 48h, 72h.' });
+    return;
+  }
   const minMagRaw = Number(req.query.minMag ?? 4.5);
   const minMag = Number.isFinite(minMagRaw) ? Math.max(2.5, Math.min(7.5, minMagRaw)) : 4.5;
   const forceRefresh = req.query.force === '1' || req.query.force === 'true';
   const cacheKey = `${rawFeed}:${minMag}`;
+  const now = Date.now();
 
   const cached = hazardsCache.get(cacheKey);
-  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+  if (forceRefresh) {
+    const ipKey = extractClientIp(req) || 'anonymous';
+    const lastForceMs = lastForceByIp.get(ipKey) ?? 0;
+    const elapsedMs = now - lastForceMs;
+    if (lastForceMs > 0 && elapsedMs < FORCE_REFRESH_COOLDOWN_MS && cached) {
+      const cooldownRemainingSec = Math.max(
+        1,
+        Math.ceil((FORCE_REFRESH_COOLDOWN_MS - elapsedMs) / 1000)
+      );
+      res.json({
+        ...cached.data,
+        rateLimited: true,
+        cooldownRemainingSec,
+      });
+      return;
+    }
+    lastForceByIp.set(ipKey, now);
+  } else if (cached && cached.expiresAt > now) {
     res.json(cached.data);
     return;
   }
@@ -255,7 +320,7 @@ app.get('/api/locate', async (req: Request, res: Response) => {
     const result = await loadNetworkLocateUniversal(isPrivateOrLocal ? '' : candidateIp, true);
     res.json(result);
   } catch {
-    res.status(502).json({ error: 'Unable to determine approximate network location.' });
+    res.status(502).json({ error: 'Unable to determine your location' });
   }
 });
 

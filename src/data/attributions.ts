@@ -56,12 +56,12 @@ export const LIVE_DATA_AND_MAP_GROUPS: AttributionGroup[] = [
     title: 'Meteorology, Air Quality & Place Search',
     items: [
       {
-        name: 'Open-Meteo',
+        name: 'Open-Meteo.com',
         url: 'https://open-meteo.com/',
         role: 'Global weather forecasts, wind vectors & multi-day outlooks',
-        license: 'CC BY 4.0 · Non-Commercial Free Tier',
+        license: 'CC BY 4.0',
         legitimacyNote:
-          'Free endpoint requires attribution and non-commercial use; commercial apps require an Open-Meteo plan.',
+          'Weather data by Open-Meteo.com provided under CC BY 4.0 attribution terms.',
       },
       {
         name: 'Copernicus Atmosphere Monitoring Service (CAMS)',
@@ -69,7 +69,7 @@ export const LIVE_DATA_AND_MAP_GROUPS: AttributionGroup[] = [
         role: 'Air Quality Index (AQI), PM2.5 & atmospheric composition via Open-Meteo',
         license: 'CC BY 4.0 · Copernicus Open Data',
         legitimacyNote:
-          'Generated using Copernicus Atmosphere Monitoring Service information with required source credit.',
+          'Generated using Copernicus Atmosphere Monitoring Service information via Open-Meteo.',
       },
       {
         name: 'GeoNames',
@@ -83,31 +83,15 @@ export const LIVE_DATA_AND_MAP_GROUPS: AttributionGroup[] = [
   },
   {
     id: 'osint',
-    title: 'Conflict, Security & Public Safety OSINT',
+    title: 'Conflict & Humanitarian Dispatches',
     items: [
       {
         name: 'UN News (Peace & Security RSS)',
         url: 'https://news.un.org/en/news/topic/peace-and-security',
-        role: 'International conflict & humanitarian security dispatches',
+        role: 'International conflict & humanitarian headline dispatches',
         license: 'UN Public RSS · Attribution & Linkback',
         legitimacyNote:
-          'Displays headline summaries with direct outbound links to official UN News articles.',
-      },
-      {
-        name: 'BBC World News RSS',
-        url: 'https://www.bbc.com/news/world',
-        role: 'Global breaking conflict & public-incident headlines',
-        license: 'Non-Commercial RSS · Outbound Linkback Only',
-        legitimacyNote:
-          'Headline-only situational feed linking directly to BBC News; full articles remain on BBC.',
-      },
-      {
-        name: 'Google News Public RSS',
-        url: 'https://news.google.com/',
-        role: 'Real-time conflict & security event headline discovery',
-        license: 'Informational Link Aggregation · Publisher Credit',
-        legitimacyNote:
-          'Links directly to original reporting publishers; non-commercial situational indexing only.',
+          'Unverified report pins placed at approximate mentioned locations with links to UN News articles.',
       },
     ],
   },
@@ -121,7 +105,7 @@ export const LIVE_DATA_AND_MAP_GROUPS: AttributionGroup[] = [
         role: 'Primary vector basemap tiles & Positron styling',
         license: 'MIT (OpenFreeMap) · BSD / CC (OpenMapTiles)',
         legitimacyNote:
-          'Freely hosted open vector tiles carrying mandatory OpenFreeMap & OpenMapTiles map attribution.',
+          'Hosted open vector tiles carrying OpenFreeMap & OpenMapTiles map attribution; receives IP when loading tiles.',
       },
       {
         name: 'OpenStreetMap Contributors',
@@ -129,15 +113,15 @@ export const LIVE_DATA_AND_MAP_GROUPS: AttributionGroup[] = [
         role: 'Underlying global geographic database & raster fallback tiles',
         license: 'ODbL 1.0 (Open Data Commons)',
         legitimacyNote:
-          '© OpenStreetMap contributors credit mandatory; raster tiles used strictly as low-volume fallback.',
+          '© OpenStreetMap contributors credit; receives IP when loading tiles.',
       },
       {
         name: 'ipwho.is',
         url: 'https://ipwho.is/',
-        role: 'Optional one-time approximate IP fallback when GPS is declined',
-        license: 'Free Tier (Rate-Capped) · No Scraping/Resale',
+        role: 'Optional approximate IP fallback when user requests location and GPS is unavailable',
+        license: 'IP Geolocation Fallback',
         legitimacyNote:
-          'Invoked strictly on explicit user Find Me consent if browser geolocation is unavailable.',
+          'Receives IP address only when the user requests their location and GPS is unavailable.',
       },
       {
         name: 'GeoJS & MaxMind GeoLite2',
@@ -197,11 +181,11 @@ export const OPEN_SOURCE_TECH_STACK: AttributionEntry[] = [
   {
     name: 'Express',
     url: 'https://expressjs.com/',
-    role: 'Server telemetry proxy & local-only privacy architecture',
+    role: 'Server telemetry proxy',
     license: 'MIT',
-    legitimacyNote: 'Routes live public telemetry feeds without storing personal user accounts.',
+    legitimacyNote: 'Routes live public telemetry feeds with no user accounts.',
   },
 ];
 
 export const SIDEBAR_ACTIVE_FEED_SUMMARY =
-  'Open public feeds active: USGS GeoJSON, GDACS (UN OCHA/EC JRC), NASA (EONET v3, FIRMS, Worldview), NOAA (NWS, PTWC, NTWC), Open-Meteo + Copernicus CAMS + GeoNames, UN News / BBC / Google News OSINT, OpenFreeMap / OpenMapTiles / OpenStreetMap (ODbL), and ipwho.is / GeoJS (MaxMind GeoLite2) fallback.';
+  'Open public feeds: USGS GeoJSON, GDACS (UN OCHA/EC JRC), NASA (EONET v3, FIRMS, Worldview), NOAA (NWS, PTWC, NTWC), Open-Meteo.com + Copernicus CAMS + GeoNames, UN News RSS, OpenFreeMap / OpenMapTiles / OpenStreetMap (ODbL), and ipwho.is / GeoJS fallback.';

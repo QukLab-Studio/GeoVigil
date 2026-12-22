@@ -41,10 +41,6 @@ function getOfficialSourceLabel(safeUrl: string): string {
     if (host.includes('worldview.earthdata.nasa.gov')) return 'Open in NASA Worldview';
     if (host.includes('tsunami.gov') || host.includes('weather.gov')) return 'Open NOAA Bulletin';
     if (host.includes('news.un.org')) return 'Open UN Dispatch';
-    if (host.includes('bbc.co.uk') || host.includes('bbc.com')) return 'Open BBC Report';
-    if (host.includes('news.google.com') && parsed.pathname.startsWith('/search')) {
-      return 'Open Story Coverage';
-    }
   } catch {
     // Fallback to default label
   }
@@ -202,6 +198,11 @@ export default function DisasterModal({ hazard, onClose, onFocusOnMap }: Disaste
               <span aria-hidden="true">{hazard.icon} </span>
               {hazard.title}
             </h2>
+            {hazard.sourceTone === 'osint' && (
+              <p className="mt-1 text-[11px] font-semibold text-amber-300">
+                Unverified report - approximate location
+              </p>
+            )}
           </div>
 
           <button
@@ -345,7 +346,11 @@ export default function DisasterModal({ hazard, onClose, onFocusOnMap }: Disaste
         <div className="px-5 py-3 bg-slate-900 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 text-xs text-slate-400">
             <Radio className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-            <span>Verified Telemetry Feed: {hazard.source}</span>
+            <span>
+              {hazard.sourceTone === 'osint'
+                ? `Feed: ${hazard.source} (Unverified report - approximate location)`
+                : `Telemetry Feed: ${hazard.source}`}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

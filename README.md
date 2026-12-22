@@ -1,14 +1,19 @@
-# GeoVigil — Global Meteorology & Multi-Hazard Telemetry
-**Revision 1.0** · © QukLab.Studio · By CLaw
+# GeoVigil — Global Weather, Air Quality & Hazard Reference Map
 
-GeoVigil is a real-time situational awareness application visualizing global meteorology, air quality indices, and live multi-hazard alerts (USGS earthquakes, GDACS humanitarian alerts, NASA EONET wildfires, Open-Meteo atmospheric telemetry).
+Copyright QukLab.Studio. Third-party components remain under their own licences.
 
----
+GeoVigil is a free global weather, air quality and hazard reference map for web and Android, published by **QukLab.Studio** (Republic of Singapore) and developed by **CLaw**.
 
-## Contact & Credits
+- **Web App:** [https://geovigil.netlify.app/](https://geovigil.netlify.app/)
+- **Website:** [https://quklabstudio.netlify.app/](https://quklabstudio.netlify.app/)
+- **Privacy Policy:** [https://quklabstudio.netlify.app/privacy-policy.html](https://quklabstudio.netlify.app/privacy-policy.html)
+- **Terms:** [https://quklabstudio.netlify.app/terms.html](https://quklabstudio.netlify.app/terms.html)
+- **Contact & Data Protection:** [quklab.studio@gmail.com](mailto:quklab.studio@gmail.com)
+- **Support Hours:** Monday to Friday, 09:00-18:00 SGT, excluding Singapore public holidays
 
-- **Developer:** CLaw
-- **Studio / Copyright:** QukLab.Studio
-- **Email:** [quklab.studio@gmail.com](mailto:quklab.studio@gmail.com)
-- **Version:** Revision 1.0
-- **Credits & Acknowledgements:** Special credits to Google and all contributors of open mapping and public scientific data (MapLibre GL JS, Deck.gl, OpenFreeMap, OpenStreetMap contributors, USGS Earthquake Hazards Program, GDACS, NASA EONET, and Open-Meteo).
+## Data Sources & Third-Party Components
+
+- **Weather, Air Quality & Place Search:** Open-Meteo.com (Weather data by Open-Meteo.com)
+- **Global Hazards & Advisories:** USGS, GDACS, NASA EONET, NOAA, UN News
+- **Map Tiles & Rendering:** OpenFreeMap, OpenStreetMap contributors, MapLibre GL JS, Deck.gl, Leaflet
+- **Optional IP Location Fallback (when GPS is unavailable):** ipwho.is, GeoJS

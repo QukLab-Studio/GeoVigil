@@ -92,22 +92,24 @@ export default function LocationPromptModal({
           <div className="pt-3 border-t border-slate-800/90 space-y-2 text-[11px] sm:text-xs text-slate-300">
             <div className="flex items-center gap-1.5 font-semibold text-cyan-300">
               <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
-              <span>Privacy &amp; Non-Tracking Guarantee</span>
+              <span>Location Data Notice</span>
             </div>
             <ul className="space-y-1.5 text-slate-400 list-disc pl-4 leading-snug">
               <li>
                 <strong className="text-slate-200">One-Time Lookup Only:</strong> Requests your
-                coordinates once — GeoVigil <strong className="text-slate-200">never</strong>{' '}
-                tracks your movements continuously or in the background.
+                coordinates once when you allow it — GeoVigil does not track you continuously or
+                in the background.
               </li>
               <li>
-                <strong className="text-slate-200">Never Stored or Logged:</strong> Coordinates stay
-                strictly in temporary browser memory, are never saved to any database, and clear
-                anytime with <strong className="text-slate-200">Reset</strong>.
+                <strong className="text-slate-200">How Location Is Used:</strong> We do not save
+                your location. It is sent to our server and weather provider to fetch local
+                conditions, and hosting providers may keep technical logs.
               </li>
               <li>
-                <strong className="text-slate-200">GPS &amp; Fallback:</strong> Uses device GPS first
-                with automatic approximate network-region fallback if GPS is unavailable.
+                <strong className="text-slate-200">GPS &amp; IP Fallback:</strong> Uses device GPS
+                first. If GPS is unavailable, your IP address is sent to{' '}
+                <strong className="text-slate-200">ipwho.is</strong> or{' '}
+                <strong className="text-slate-200">GeoJS</strong> for an approximate location.
               </li>
             </ul>
           </div>

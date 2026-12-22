@@ -1,6 +1,6 @@
 import { CheckCircle2, LocateFixed, LogOut, MapPin, ShieldAlert, Trash2, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { hasStoredBrowserPrefs } from '../lib/accountability';
+import { LIABILITY_STATEMENT, hasStoredBrowserPrefs } from '../lib/accountability';
 import type { RulerState, UserLocation } from '../types/radar';
 
 interface ExitConfirmModalProps {
@@ -124,11 +124,12 @@ export default function ExitConfirmModal({
         {/* Body */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
           <p id="exit-confirm-desc" className="text-xs leading-relaxed">
-            Because GeoVigil stores no user accounts on any server,{' '}
-            <strong className="text-white">
-              you are responsible for clearing any personal data traces before exiting
-            </strong>
-            . Confirming below will wipe all active location and session traces from this browser:
+            Exiting will clear your active session pins, coordinates, and saved browser settings
+            (display preferences and disclaimer acknowledgment) from this browser:
+          </p>
+
+          <p className="text-[11px] text-slate-300 bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 leading-relaxed">
+            {LIABILITY_STATEMENT}
           </p>
 
           <div className="space-y-2">

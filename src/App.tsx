@@ -171,6 +171,9 @@ export default function App() {
   });
   const [hazards, setHazards] = useState<HazardEvent[]>([]);
   const [sources, setSources] = useState<FeedSourceStatus[]>([]);
+  const [hazardsUpdatedAt, setHazardsUpdatedAt] = useState<string | null>(null);
+  const [cooldownNotice, setCooldownNotice] = useState<string | null>(null);
+  const [staleCheckNow, setStaleCheckNow] = useState(() => Date.now());
   const [configStatus, setConfigStatus] = useState<ConfigStatusResponse | null>(null);
   const [loadingHazards, setLoadingHazards] = useState(true);
   const [hazardsError, setHazardsError] = useState<string | null>(null);
@@ -384,6 +387,13 @@ export default function App() {
         const data = await fetchTelemetryHazards(usgsFeed, minMag, forceRefresh);
         setHazards(data.events ?? []);
         setSources(data.sources ?? []);
+        setHazardsUpdatedAt(data.updatedAt || new Date().toISOString());
+        if (data.rateLimited) {
+          const waitSec = data.cooldownRemainingSec ?? 60;
+          setCooldownNotice(`Manual refresh limited to once per minute. Showing cached data (retry in ${waitSec}s).`);
+        } else {
+          setCooldownNotice(null);
+        }
       } catch (err) {
         setHazardsError(err instanceof Error ? err.message : 'Unable to reach live hazard feeds');
       } finally {
@@ -400,10 +410,21 @@ export default function App() {
   useEffect(() => {
     const intervalMs = hazardRefreshMin * 60 * 1000;
     const interval = window.setInterval(() => {
-      void fetchHazards(true);
+      void fetchHazards(false);
     }, intervalMs);
     return () => window.clearInterval(interval);
   }, [fetchHazards, hazardRefreshMin]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setStaleCheckNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!cooldownNotice) return;
+    const t = window.setTimeout(() => setCooldownNotice(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [cooldownNotice]);
 
   // Fetch live weather & AQI for current probe coordinates (only when a city/coordinate is selected)
   useEffect(() => {
@@ -614,7 +635,7 @@ export default function App() {
         setLocatingUser(false);
         setLocationNotice({
           tone: 'err',
-          text: 'Unable to determine your location right now. Please allow location access or search your city.',
+          text: 'Unable to determine your location',
         });
       }
     };
@@ -868,6 +889,19 @@ export default function App() {
 
   const effectiveOffsetMs = isAutoSyncedTime ? 0 : calibratedTimeOffsetMs;
 
+  const degradedSources = useMemo(
+    () => sources.filter((s) => s.status === 'degraded'),
+    [sources]
+  );
+
+  const isHazardsStale = useMemo(() => {
+    if (!hazardsUpdatedAt) return false;
+    const updatedMs = Date.parse(hazardsUpdatedAt);
+    if (Number.isNaN(updatedMs)) return false;
+    const staleThresholdMs = hazardRefreshMin * 60 * 1000 + 90 * 1000;
+    return staleCheckNow - updatedMs > staleThresholdMs;
+  }, [hazardsUpdatedAt, hazardRefreshMin, staleCheckNow]);
+
   return (
     <div className="app-shell-root h-[100dvh] w-full flex flex-col bg-[#070a12] text-slate-100 overflow-hidden select-none">
       <HeaderBar
@@ -977,6 +1011,10 @@ export default function App() {
                     layers={layers}
                     onToggleLayer={handleToggleLayer}
                     hazards={hazards}
+                    sources={sources}
+                    hazardsUpdatedAt={hazardsUpdatedAt}
+                    isHazardsStale={isHazardsStale}
+                    hazardsError={hazardsError}
                     onSelectHazard={(hazard) => setSelectedHazard(hazard)}
                     onFocusHazardLocation={handleFocusHazardLocation}
                     defaultExpanded={false}
@@ -993,6 +1031,10 @@ export default function App() {
                   layers={layers}
                   onToggleLayer={handleToggleLayer}
                   hazards={hazards}
+                  sources={sources}
+                  hazardsUpdatedAt={hazardsUpdatedAt}
+                  isHazardsStale={isHazardsStale}
+                  hazardsError={hazardsError}
                   onSelectHazard={(hazard) => setSelectedHazard(hazard)}
                   onFocusHazardLocation={handleFocusHazardLocation}
                   defaultExpanded={false}
@@ -1023,7 +1065,14 @@ export default function App() {
           />
 
           {/* Non-overlapping Status Banners (Distance Ruler, Location Notice, Feed Sync Warning) */}
-          {(ruler.active || ruler.pointA || ruler.pointB || locationNotice || hazardsError) && (
+          {(ruler.active ||
+            ruler.pointA ||
+            ruler.pointB ||
+            locationNotice ||
+            hazardsError ||
+            degradedSources.length > 0 ||
+            isHazardsStale ||
+            cooldownNotice) && (
             <div
               className={`pointer-events-none absolute z-30 flex flex-col gap-1.5 ${
                 compactLayout
@@ -1086,18 +1135,41 @@ export default function App() {
                 </div>
               )}
 
-              {hazardsError && (
+              {(hazardsError || degradedSources.length > 0 || isHazardsStale) && (
                 <div
                   role="status"
-                  className="pointer-events-auto max-w-full sm:max-w-sm bg-amber-950/90 border border-amber-500/50 text-amber-100 px-3 py-2 rounded-lg text-xs flex items-center justify-between gap-3 shadow-lg"
+                  className="pointer-events-auto max-w-full sm:max-w-md bg-amber-950/90 border border-amber-500/50 text-amber-100 px-3 py-2 rounded-lg text-xs flex items-center justify-between gap-3 shadow-lg"
                 >
-                  <span className="truncate">Feed sync warning: {hazardsError}</span>
+                  <span className="truncate">
+                    {hazardsError
+                      ? `Feed sync failed: ${hazardsError}`
+                      : degradedSources.length > 0
+                        ? `Feed failed (${degradedSources.map((s) => s.name).join(', ')})`
+                        : 'Hazard data is out of date'}
+                  </span>
                   <button
                     type="button"
                     onClick={() => void fetchHazards(true)}
                     className="underline font-semibold text-amber-200 hover:text-white cursor-pointer shrink-0"
                   >
                     Retry
+                  </button>
+                </div>
+              )}
+
+              {cooldownNotice && (
+                <div
+                  role="status"
+                  className="pointer-events-auto max-w-full sm:max-w-md bg-slate-950/95 border border-cyan-500/50 text-cyan-100 px-3 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 shadow-lg"
+                >
+                  <span className="truncate">{cooldownNotice}</span>
+                  <button
+                    type="button"
+                    onClick={() => setCooldownNotice(null)}
+                    aria-label="Dismiss cooldown notice"
+                    className="text-slate-300 hover:text-white cursor-pointer shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               )}
@@ -1334,6 +1406,10 @@ export default function App() {
         onToggleLayer={handleToggleLayer}
         hazards={hazards}
         sources={sources}
+        hazardsUpdatedAt={hazardsUpdatedAt}
+        isHazardsStale={isHazardsStale}
+        hazardsError={hazardsError}
+        cooldownNotice={cooldownNotice}
         configStatus={configStatus}
         usgsFeed={usgsFeed}
         onChangeUsgsFeed={setUsgsFeed}

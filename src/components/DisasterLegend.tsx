@@ -1,12 +1,16 @@
-import { ChevronDown, ChevronUp, Crosshair, Info, Layers, MapPin } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, Crosshair, Info, Layers, MapPin } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import type { HazardEvent, LayerVisibility } from '../types/radar';
+import type { FeedSourceStatus, HazardEvent, LayerVisibility } from '../types/radar';
 import { useViewportTooltip } from './ViewportTooltip';
 
 interface DisasterLegendProps {
   layers: LayerVisibility;
   onToggleLayer: (key: keyof LayerVisibility) => void;
   hazards: HazardEvent[];
+  sources?: FeedSourceStatus[];
+  hazardsUpdatedAt?: string | null;
+  isHazardsStale?: boolean;
+  hazardsError?: string | null;
   onSelectHazard?: (hazard: HazardEvent) => void;
   onFocusHazardLocation?: (hazard: HazardEvent) => void;
   defaultExpanded?: boolean;
@@ -14,6 +18,22 @@ interface DisasterLegendProps {
   resetNonce?: number;
   collapseSignal?: number;
   onExpandChange?: (expanded: boolean) => void;
+}
+
+function formatLegendUpdatedAt(iso: string | null | undefined): string {
+  if (!iso) return 'Pending';
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) return 'Pending';
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).format(new Date(parsed));
+  } catch {
+    return new Date(parsed).toISOString().slice(11, 19) + ' UTC';
+  }
 }
 
 function getEventsForSource(srcKey: string, hazards: HazardEvent[]): HazardEvent[] {
@@ -35,6 +55,10 @@ export default function DisasterLegend({
   layers,
   onToggleLayer,
   hazards,
+  sources = [],
+  hazardsUpdatedAt = null,
+  isHazardsStale = false,
+  hazardsError = null,
   onSelectHazard,
   onFocusHazardLocation,
   defaultExpanded = true,
@@ -76,6 +100,15 @@ export default function DisasterLegend({
   }, [hazards]);
 
   const activeLayerCount = Object.values(layers).filter(Boolean).length;
+  const degradedSources = useMemo(
+    () => sources.filter((s) => s.status === 'degraded'),
+    [sources]
+  );
+  const updatedTimeLabel = useMemo(
+    () => formatLegendUpdatedAt(hazardsUpdatedAt),
+    [hazardsUpdatedAt]
+  );
+  const hasFeedIssue = Boolean(hazardsError) || degradedSources.length > 0 || isHazardsStale;
 
   const toggleLayerAccordion = (key: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -125,7 +158,7 @@ export default function DisasterLegend({
     {
       key: 'security',
       label: 'Security, Conflict & Alerts',
-      detail: 'UN News · OSINT · GDACS Red',
+      detail: 'UN News · GDACS Red',
       icon: '🚨',
       color: '#8b5cf6',
       accentClass: 'accent-violet-500',
@@ -164,6 +197,12 @@ export default function DisasterLegend({
           >
             <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
             <span className="whitespace-nowrap">Legend</span>
+            {hasFeedIssue && (
+              <AlertTriangle
+                className="w-3.5 h-3.5 text-amber-400 shrink-0"
+                aria-label="Feed issue or stale hazard data"
+              />
+            )}
             <span className="font-mono-tabular text-[11px] text-cyan-300">
               {activeLayerCount}/5
             </span>
@@ -209,6 +248,28 @@ export default function DisasterLegend({
           <ChevronUp className="w-3.5 h-3.5 text-slate-300" aria-hidden="true" />
         </span>
       </button>
+
+      {/* Hazard Data Sources, Last-Updated & Feed Warning Header */}
+      <div className="px-3 py-1.5 bg-slate-900/60 border-b border-slate-800/80 text-[10px] space-y-1 shrink-0">
+        <div className="flex items-center justify-between gap-2 text-slate-300 font-mono-tabular">
+          <span className="truncate text-slate-400">USGS · GDACS · EONET · NOAA · UN News</span>
+          <span className={isHazardsStale ? 'text-amber-300 font-semibold shrink-0' : 'text-cyan-300 shrink-0'}>
+            {hazardsUpdatedAt ? `Updated ${updatedTimeLabel}` : 'Loading...'}
+          </span>
+        </div>
+        {hasFeedIssue && (
+          <div className="flex items-start gap-1.5 text-amber-300 leading-snug">
+            <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              {hazardsError
+                ? `Feed sync failed: ${hazardsError}`
+                : degradedSources.length > 0
+                  ? `Feed unavailable: ${degradedSources.map((s) => s.name).join(', ')}`
+                  : 'Hazard data may be out of date.'}
+            </span>
+          </div>
+        )}
+      </div>
 
       {/* Scrollable Legend Body */}
       <div className="p-2.5 space-y-2 overflow-y-auto">

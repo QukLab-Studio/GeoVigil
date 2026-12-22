@@ -1894,6 +1894,11 @@ function MapLibreDeckViewport({
           <div className="text-slate-300 mt-0.5 font-mono-tabular">
             {hoverInfo.hazard.source} · {hoverInfo.hazard.severity}
           </div>
+          {hoverInfo.hazard.sourceTone === 'osint' && (
+            <div className="text-amber-300 mt-0.5 font-semibold">
+              Unverified report - approximate location
+            </div>
+          )}
           <div className="text-cyan-300 mt-0.5">Click marker to inspect full bulletin</div>
         </div>
       )}
@@ -2247,7 +2252,11 @@ function LeafletFallbackMap({
       });
       const hm = L.marker([safeLat, h.lng], { icon }).addTo(map);
       if (canUseHoverPreview(compactLayout)) {
-        hm.bindTooltip(`${h.source}: ${h.title}`);
+        hm.bindTooltip(
+          h.sourceTone === 'osint'
+            ? `${h.source}: ${h.title} (Unverified report - approximate location)`
+            : `${h.source}: ${h.title}`
+        );
       }
       hm.on('click', () => {
         const { rulerActive: ra, rulerPoints: rp } = latestRef.current;

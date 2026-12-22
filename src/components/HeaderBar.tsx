@@ -601,8 +601,8 @@ export default function HeaderBar({
               hideTip();
               onOpenAbout();
             }}
-            aria-label="Open About and Legal Terms"
-            {...tipHandlers('About, Credits & Legal Terms')}
+            aria-label="Open About, Legal and Data Sources"
+            {...tipHandlers('About, Legal & Data Sources')}
             className="min-w-[32px] min-h-[34px] sm:min-w-[36px] sm:min-h-[36px] px-1.5 sm:px-2.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/60 hover:bg-slate-800 text-slate-200 hover:text-cyan-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-cyan-400"
           >
             <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -617,8 +617,8 @@ export default function HeaderBar({
               hideTip();
               onExitApp();
             }}
-            aria-label="Exit App and Clear Personal Data"
-            {...tipHandlers('Exit App & Clear Personal Data Traces')}
+            aria-label="Exit App and Clear Browser Session Data"
+            {...tipHandlers('Exit App & Clear Browser Session Data')}
             className="min-w-[32px] h-[34px] sm:min-w-[36px] sm:h-[36px] px-1.5 sm:px-2.5 rounded-lg bg-rose-950/60 border border-rose-500/40 hover:border-rose-500 hover:bg-rose-900/40 text-rose-300 hover:text-white flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-rose-400 font-semibold text-xs"
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

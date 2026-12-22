@@ -16,13 +16,17 @@ export interface FeedEnvKeys {
   isServer?: boolean;
 }
 
-const USGS_WINDOW_HOURS: Record<string, number> = {
+export const ALLOWED_USGS_FEEDS = ['24h', '48h', '72h'] as const;
+export type AllowedUsgsFeed = (typeof ALLOWED_USGS_FEEDS)[number];
+
+export function isValidUsgsFeed(value: string): value is AllowedUsgsFeed {
+  return value === '24h' || value === '48h' || value === '72h';
+}
+
+const USGS_WINDOW_HOURS: Record<AllowedUsgsFeed, number> = {
   '24h': 24,
   '48h': 48,
   '72h': 72,
-  '4.5_day': 24,
-  '2.5_day': 24,
-  significant_day: 24,
 };
 
 export function getWmoDescription(code: number): string {
@@ -179,11 +183,11 @@ interface UsgsGeoJson {
 }
 
 async function loadUsgsEventsUniversal(
-  feedKey: string,
+  feedKey: AllowedUsgsFeed,
   minMag: number,
   isServer: boolean
 ): Promise<{ events: HazardEvent[]; status: FeedSourceStatus }> {
-  const windowHours = USGS_WINDOW_HOURS[feedKey] ?? 24;
+  const windowHours = USGS_WINDOW_HOURS[feedKey];
   const cutoffMs = Date.now() - windowHours * 3600 * 1000;
   const useDayEndpoint = windowHours <= 24;
   const url =
@@ -857,7 +861,7 @@ function extractAtomLink(block: string): string {
 
 async function loadGdacsTsunamiEventsUniversal(
   env: FeedEnvKeys
-): Promise<HazardEvent[]> {
+): Promise<{ events: HazardEvent[]; failed: boolean }> {
   const now = new Date();
   const past = new Date(now.getTime() - 21 * 86400 * 1000);
   const fromDate = past.toISOString().slice(0, 10);
@@ -869,7 +873,7 @@ async function loadGdacsTsunamiEventsUniversal(
       isServer: Boolean(env.isServer),
       timeoutMs: 6500,
     });
-    if (status === 204 || !text.trim()) return [];
+    if (status === 204 || !text.trim()) return { events: [], failed: false };
     const data = JSON.parse(text) as GdacsGeoJson;
     const events: HazardEvent[] = [];
 
@@ -917,9 +921,9 @@ async function loadGdacsTsunamiEventsUniversal(
         url: props.url?.report || 'https://www.gdacs.org/',
       });
     }
-    return events;
+    return { events, failed: false };
   } catch {
-    return [];
+    return { events: [], failed: true };
   }
 }
 
@@ -945,9 +949,11 @@ interface NwsAlertsGeoJson {
 
 async function loadNoaaTsunamiEventsUniversal(
   env: FeedEnvKeys
-): Promise<{ events: HazardEvent[]; status: FeedSourceStatus }> {
+): Promise<{ events: HazardEvent[]; status: FeedSourceStatus; failed: boolean }> {
   const events: HazardEvent[] = [];
   let activeCount = 0;
+  let nwsFailed = false;
+  let atomSuccessCount = 0;
 
   // 1. NOAA / NWS Active Tsunami Warnings, Advisories & Watches (CORS-friendly GeoJSON)
   try {
@@ -989,7 +995,7 @@ async function loadNoaaTsunamiEventsUniversal(
       });
     }
   } catch {
-    // Non-fatal; PTWC/NTWC Atom feeds also provide live tsunami bulletins
+    nwsFailed = true;
   }
 
   // 2. NOAA PTWC & NTWC Atom XML Feeds (Server-side only to avoid CORS rejections in static hosts)
@@ -1003,15 +1009,16 @@ async function loadNoaaTsunamiEventsUniversal(
       feeds.map(async ({ label, url }) => {
         try {
           const { text } = await fetchTextUniversal(url, { isServer: true, timeoutMs: 6500 });
-          return { label, text };
+          return { label, text, ok: true };
         } catch {
-          return { label, text: '' };
+          return { label, text: '', ok: false };
         }
       })
     );
 
     const seenTsunamiCoord = new Set<string>();
-    for (const { label, text } of atomResults) {
+    for (const { label, text, ok } of atomResults) {
+      if (ok) atomSuccessCount += 1;
       if (!text) continue;
       const feedTitle = extractXmlTag(text.split(/<entry[\s>]/i)[0] || '', 'title');
       const entries = [...text.matchAll(/<entry[\s>]([\s\S]*?)<\/entry>/gi)].slice(0, 8);
@@ -1090,18 +1097,23 @@ async function loadNoaaTsunamiEventsUniversal(
     }
   }
 
+  const failed = env.isServer ? nwsFailed && atomSuccessCount === 0 : nwsFailed;
+
   return {
     events,
+    failed,
     status: {
       id: 'tsunami',
       name: 'NOAA & GDACS Tsunamis',
-      status: 'active',
+      status: failed ? 'degraded' : 'active',
       count: events.length,
-      note: env.isServer
-        ? activeCount > 0
-          ? `${activeCount} active NWS warning/watch`
-          : 'Live PTWC/NTWC & NWS monitoring'
-        : 'Live NOAA NWS coastal alerts',
+      note: failed
+        ? 'NOAA tsunami feeds unavailable'
+        : env.isServer
+          ? activeCount > 0
+            ? `${activeCount} active NWS warning/watch`
+            : 'Live PTWC/NTWC & NWS monitoring'
+          : 'Live NOAA NWS coastal alerts',
     },
   };
 }
@@ -1373,11 +1385,12 @@ function isSimilarHeadline(a: Set<string>, b: Set<string>): boolean {
 
 async function loadSecurityAndConflictEventsUniversal(
   env: FeedEnvKeys
-): Promise<{ events: HazardEvent[]; statusNote: string }> {
+): Promise<{ events: HazardEvent[]; statusNote: string; failed: boolean }> {
   if (!env.isServer) {
     return {
       events: [],
       statusNote: 'Static host mode (GDACS Red active)',
+      failed: false,
     };
   }
 
@@ -1385,22 +1398,7 @@ async function loadSecurityAndConflictEventsUniversal(
     {
       label: 'UN News',
       url: 'https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml',
-      maxItems: 18,
-    },
-    {
-      label: 'BBC World',
-      url: 'https://feeds.bbci.co.uk/news/world/rss.xml',
-      maxItems: 15,
-    },
-    {
-      label: 'Global OSINT',
-      url: 'https://news.google.com/rss/search?q=(Ukraine+OR+Gaza+OR+Israel+OR+Lebanon+OR+Iran+OR+Syria+OR+Yemen+OR+Myanmar+OR+Sudan+OR+Congo)+(airstrike+OR+missile+OR+drone+OR+strike+OR+clashes+OR+offensive+OR+war)+when:3d&hl=en-US&gl=US&ceid=US:en',
-      maxItems: 26,
-    },
-    {
-      label: 'Incident Watch',
-      url: 'https://news.google.com/rss/search?q=(shooting+OR+stabbing+OR+%22terrorist+attack%22+OR+bombing+OR+explosion+OR+arson)+-basketball+-NBA+-NCAA+-football+-soccer+-hockey+-movie+-film+when:3d&hl=en-US&gl=US&ceid=US:en',
-      maxItems: 26,
+      maxItems: 25,
     },
   ];
 
@@ -1408,12 +1406,14 @@ async function loadSecurityAndConflictEventsUniversal(
     rssSources.map(async (src) => {
       try {
         const { text } = await fetchTextUniversal(src.url, { isServer: true, timeoutMs: 6500 });
-        return { ...src, text };
+        return { ...src, text, ok: true };
       } catch {
-        return { ...src, text: '' };
+        return { ...src, text: '', ok: false };
       }
     })
   );
+
+  const anyFeedSucceeded = feedPayloads.some((p) => p.ok);
 
   interface RawIncident {
     title: string;
@@ -1525,12 +1525,6 @@ async function loadSecurityAndConflictEventsUniversal(
       .replace(/[^a-z0-9]/g, '')
       .slice(0, 28);
 
-    const isGoogleNewsRedirect = /news\.google\.com\/rss\/articles\//i.test(item.link);
-    const searchHeadline = item.title.replace(/\s+-\s+[^-]{2,45}$/, '').trim() || item.title;
-    const coverageUrl = isGoogleNewsRedirect
-      ? `https://news.google.com/search?q=${encodeURIComponent(searchHeadline)}&hl=en-US&gl=US&ceid=US:en`
-      : item.link;
-
     resolvedEvents.push({
       id: `sec-osint-${idHash}-${resolvedEvents.length}`,
       title: item.title,
@@ -1545,20 +1539,20 @@ async function loadSecurityAndConflictEventsUniversal(
       lat,
       lng,
       timestamp: formatUtcTimestamp(item.pubDate),
-      coordsStr: formatCoords(lat, lng, geo.label),
-      population: `Reported near ${geo.label}`,
+      coordsStr: formatCoords(lat, lng, `${geo.label} · Unverified report - approximate location`),
+      population: `Unverified report - approximate location (${geo.label})`,
       desc: cleanSummary,
-      localNews: isGoogleNewsRedirect
-        ? `Open-Source Security Dispatch (${item.feedLabel}). Story Coverage opens global mirrors cleanly if a regional broadcaster blocks direct access (403).`
-        : `Open-Source Security Dispatch (${item.feedLabel}). Verify local emergency guidance before travel.`,
-      url: coverageUrl,
-      ...(isGoogleNewsRedirect ? { fallbackUrl: item.link } : {}),
+      localNews: `Unverified report - approximate location (${item.feedLabel} headline dispatch). Follow your local authorities.`,
+      url: item.link,
     });
   }
 
   return {
     events: resolvedEvents,
-    statusNote: `UN News · Global Conflict & Incident RSS (${resolvedEvents.length} geocoded)`,
+    failed: !anyFeedSucceeded,
+    statusNote: !anyFeedSucceeded
+      ? 'UN News RSS feed unavailable'
+      : `UN News · Peace & Security RSS (${resolvedEvents.length} geocoded)`,
   };
 }
 
@@ -1576,11 +1570,10 @@ export async function loadHazardsPayloadUniversal(
   minMagInput: number,
   env: FeedEnvKeys = {}
 ): Promise<HazardsApiResponse> {
-  const windowHours = USGS_WINDOW_HOURS[rawFeed] ?? 24;
-  const feedParam = windowHours === 48 ? '48h' : windowHours === 72 ? '72h' : '24h';
+  const feedParam: AllowedUsgsFeed = isValidUsgsFeed(rawFeed) ? rawFeed : '24h';
   const minMag = Number.isFinite(minMagInput) ? Math.max(2.5, Math.min(7.5, minMagInput)) : 4.5;
 
-  const [usgsRes, gdacsRes, gdacsTsEvents, noaaTsRes, fireRes, secRes] = await Promise.all([
+  const [usgsRes, gdacsRes, gdacsTsRes, noaaTsRes, fireRes, secRes] = await Promise.all([
     loadUsgsEventsUniversal(feedParam, minMag, Boolean(env.isServer)),
     loadGdacsEventsUniversal(env),
     loadGdacsTsunamiEventsUniversal(env),
@@ -1594,7 +1587,7 @@ export async function loadHazardsPayloadUniversal(
   for (const ev of [
     ...usgsRes.events,
     ...noaaTsRes.events,
-    ...gdacsTsEvents,
+    ...gdacsTsRes.events,
     ...gdacsRes.events,
     ...fireRes.events,
     ...secRes.events,
@@ -1607,21 +1600,28 @@ export async function loadHazardsPayloadUniversal(
   const disasterCount = combined.filter((e) => e.categoryGroup === 'disasters').length;
   const secCount = combined.filter((e) => e.categoryGroup === 'security').length;
 
-  if (gdacsRes.status.count === 0 && disasterCount > 0) {
+  if (gdacsRes.status.count === 0 && disasterCount > 0 && gdacsRes.status.status !== 'degraded') {
     gdacsRes.status.count = disasterCount;
   }
 
+  const tsunamiFailed = env.isServer ? noaaTsRes.failed && gdacsTsRes.failed : noaaTsRes.failed;
   const tsunamiStatus: FeedSourceStatus = {
     ...noaaTsRes.status,
-    count: noaaTsRes.events.length + gdacsTsEvents.length,
+    status: tsunamiFailed ? 'degraded' : noaaTsRes.status.status,
+    count: noaaTsRes.events.length + gdacsTsRes.events.length,
+    note: tsunamiFailed ? 'Tsunami feeds unavailable' : noaaTsRes.status.note,
   };
 
   const secStatus: FeedSourceStatus = {
     id: 'security',
     name: 'Security, Conflict & Humanitarian',
-    status: 'active',
+    status: secRes.failed ? 'degraded' : 'active',
     count: secCount,
-    note: secCount > 0 ? secRes.statusNote : 'GDACS Red & OSINT watch active',
+    note: secRes.failed
+      ? secRes.statusNote
+      : secCount > 0
+        ? secRes.statusNote
+        : 'UN News & GDACS Red watch active',
   };
 
   return {
@@ -1962,9 +1962,15 @@ export async function loadNetworkLocateUniversal(
     return null;
   };
 
-  const attempts = ipPath
-    ? [() => tryIpWhoIs(ipPath), () => tryGeoJs(ipPath), () => tryIpWhoIs(''), () => tryGeoJs('')]
-    : [() => tryIpWhoIs(''), () => tryGeoJs('')];
+  if (isServer && !ipPath) {
+    throw new Error('Unable to determine your location');
+  }
+
+  const attempts = isServer
+    ? [() => tryIpWhoIs(ipPath), () => tryGeoJs(ipPath)]
+    : ipPath
+      ? [() => tryIpWhoIs(ipPath), () => tryGeoJs(ipPath), () => tryIpWhoIs(''), () => tryGeoJs('')]
+      : [() => tryIpWhoIs(''), () => tryGeoJs('')];
 
   for (const attempt of attempts) {
     try {
@@ -1975,5 +1981,5 @@ export async function loadNetworkLocateUniversal(
     }
   }
 
-  throw new Error('Unable to determine approximate network location.');
+  throw new Error('Unable to determine your location');
 }

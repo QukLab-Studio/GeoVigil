@@ -178,7 +178,7 @@ export const REGIONS_DATA: Record<string, RegionGroup> = {
   Europe: {
     color: '#818cf8',
     capitals: [
-      { name: 'London', country: 'United Kingdom', flag: '🇬🇧', lat: 51.5074, lng: -0.1278, timezone: 'Europe/London', utcOffset: 'UTC+0', regionName: 'Europe', localNews: 'BBC News / UK Met Office' },
+      { name: 'London', country: 'United Kingdom', flag: '🇬🇧', lat: 51.5074, lng: -0.1278, timezone: 'Europe/London', utcOffset: 'UTC+0', regionName: 'Europe', localNews: 'UK Met Office' },
       { name: 'Manchester', country: 'United Kingdom', flag: '🇬🇧', lat: 53.4808, lng: -2.2426, timezone: 'Europe/London', utcOffset: 'UTC+0', regionName: 'Europe', localNews: 'Manchester Evening News / Met Office' },
       { name: 'Edinburgh', country: 'United Kingdom (Scotland)', flag: '🇬🇧', lat: 55.9533, lng: -3.1883, timezone: 'Europe/London', utcOffset: 'UTC+0', regionName: 'Europe', localNews: 'Scotsman / Met Office Scotland' },
       { name: 'Paris', country: 'France', flag: '🇫🇷', lat: 48.8566, lng: 2.3522, timezone: 'Europe/Paris', utcOffset: 'UTC+1', regionName: 'Europe', localNews: 'France 24 / Météo-France' },

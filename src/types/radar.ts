@@ -75,6 +75,8 @@ export interface HazardsApiResponse {
   updatedAt: string;
   events: HazardEvent[];
   sources: FeedSourceStatus[];
+  rateLimited?: boolean;
+  cooldownRemainingSec?: number;
 }
 
 export interface HourlyWindow {

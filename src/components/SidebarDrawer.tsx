@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ChevronDown,
   Clock,
   Crosshair,
@@ -13,12 +14,20 @@ import {
   RotateCcw,
   Search,
   ShieldAlert,
-  Sparkles,
   Sun,
   Type,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CONTACT_EMAIL,
+  DEVELOPER_NAME,
+  EFFECTIVE_DATE,
+  LIABILITY_STATEMENT,
+  PRIVACY_POLICY_URL,
+  PUBLISHER_NAME,
+  TERMS_URL,
+} from '../lib/accountability';
 import { fetchTelemetryGeocode } from '../lib/telemetryClient';
 import type {
   CityHub,
@@ -51,6 +60,10 @@ interface SidebarDrawerProps {
   onToggleLayer: (key: keyof LayerVisibility) => void;
   hazards: HazardEvent[];
   sources: FeedSourceStatus[];
+  hazardsUpdatedAt?: string | null;
+  isHazardsStale?: boolean;
+  hazardsError?: string | null;
+  cooldownNotice?: string | null;
   configStatus: ConfigStatusResponse | null;
   usgsFeed: string;
   onChangeUsgsFeed: (feed: string) => void;
@@ -135,6 +148,10 @@ export default function SidebarDrawer({
   onToggleLayer,
   hazards,
   sources,
+  hazardsUpdatedAt = null,
+  isHazardsStale = false,
+  hazardsError = null,
+  cooldownNotice = null,
   configStatus,
   usgsFeed,
   onChangeUsgsFeed,
@@ -957,6 +974,44 @@ export default function SidebarDrawer({
               </div>
 
               <div className="space-y-1.5 border-t border-slate-800 pt-2.5">
+                <div className="flex items-center justify-between gap-2 px-0.5 text-[10px] font-mono-tabular">
+                  <span className="text-slate-400">Hazard Feeds Status</span>
+                  <span className={isHazardsStale ? 'text-amber-300 font-semibold' : 'text-cyan-300'}>
+                    {hazardsUpdatedAt
+                      ? `Updated ${(() => {
+                          try {
+                            return new Intl.DateTimeFormat(undefined, {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              second: '2-digit',
+                              hour12: false,
+                            }).format(new Date(hazardsUpdatedAt));
+                          } catch {
+                            return hazardsUpdatedAt;
+                          }
+                        })()}`
+                      : loadingHazards
+                        ? 'Updating...'
+                        : 'No timestamp'}
+                  </span>
+                </div>
+
+                {(hazardsError || isHazardsStale || sources.some((s) => s.status === 'degraded')) && (
+                  <div className="rounded-lg border border-amber-500/40 bg-amber-950/35 px-2.5 py-2 text-[11px] text-amber-200 flex items-start gap-1.5 leading-snug">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      {hazardsError
+                        ? `Feed request failed: ${hazardsError}`
+                        : sources.some((s) => s.status === 'degraded')
+                          ? `One or more hazard feeds failed (${sources
+                              .filter((s) => s.status === 'degraded')
+                              .map((s) => s.name)
+                              .join(', ')}).`
+                          : 'Hazard telemetry is out of date.'}
+                    </span>
+                  </div>
+                )}
+
                 {sources.map((src) => {
                   const statusTone =
                     src.status === 'active'
@@ -968,7 +1023,7 @@ export default function SidebarDrawer({
                     src.status === 'active'
                       ? '● Live'
                       : src.status === 'degraded'
-                        ? '▲ Degraded'
+                        ? '▲ Failed'
                         : '○ Standby';
                   const sourceEvents = getEventsForSource(src.id, hazards);
                   const isOpen = Boolean(expandedSources[src.id]);
@@ -1105,44 +1160,64 @@ export default function SidebarDrawer({
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingHazards ? 'animate-spin' : ''}`} aria-hidden="true" />
                 <span>{loadingHazards ? 'Refreshing Live Feeds...' : 'Refresh Live Telemetry'}</span>
               </button>
+              {cooldownNotice && (
+                <p className="text-[11px] text-amber-300 font-mono-tabular text-center">
+                  {cooldownNotice}
+                </p>
+              )}
             </div>
           </section>
 
           {/* About App & Standard Liability Disclaimer Card */}
           <section className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2 pb-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-white">GeoVigil · &copy; QukLab.Studio</span>
-              <span className="text-[10px] font-mono-tabular text-cyan-300">By CLaw</span>
+              <span className="text-xs font-bold text-white">GeoVigil · {PUBLISHER_NAME}</span>
+              <span className="text-[10px] font-mono-tabular text-cyan-300">By {DEVELOPER_NAME}</span>
             </div>
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-[10px] font-mono-tabular font-bold text-emerald-300">
-                <Sparkles className="w-3 h-3 text-emerald-400" aria-hidden="true" />
-                <span>Revision 1.0</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <span className="text-[10px] font-mono-tabular text-slate-300">
+                Free · Web &amp; Android · {EFFECTIVE_DATE}
               </span>
               <a
-                href="mailto:quklab.studio@gmail.com"
+                href={`mailto:${CONTACT_EMAIL}`}
                 className="inline-flex items-center gap-1 text-[11px] text-cyan-300 hover:text-cyan-200 transition-colors underline underline-offset-2"
               >
                 <Mail className="w-3 h-3 text-cyan-400 shrink-0" aria-hidden="true" />
-                <span>quklab.studio@gmail.com</span>
+                <span>{CONTACT_EMAIL}</span>
               </a>
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              Credits &amp; Appreciation: <strong className="text-slate-200">Google</strong>,{' '}
-              <strong className="text-slate-200">USGS</strong>,{' '}
-              <strong className="text-slate-200">GDACS (UN/EC)</strong>,{' '}
-              <strong className="text-slate-200">NASA</strong>,{' '}
+              Sources &amp; Third-Party Tools: <strong className="text-slate-200">USGS</strong>,{' '}
+              <strong className="text-slate-200">GDACS</strong>,{' '}
+              <strong className="text-slate-200">NASA EONET</strong>,{' '}
               <strong className="text-slate-200">NOAA</strong>,{' '}
-              <strong className="text-slate-200">Open-Meteo + CAMS + GeoNames</strong>,{' '}
+              <strong className="text-slate-200">Open-Meteo.com</strong>,{' '}
               <strong className="text-slate-200">OpenFreeMap / OpenStreetMap</strong>,{' '}
-              <strong className="text-slate-200">UN News / BBC / Google News OSINT</strong>,{' '}
-              <strong className="text-slate-200">ipwho.is / GeoJS (MaxMind)</strong>,{' '}
-              <strong className="text-slate-200">MapLibre / Deck.gl / Leaflet</strong> &amp;{' '}
-              <strong className="text-slate-200">all contributors</strong>. Open full disclaimer below for licenses &amp; usage terms.
+              <strong className="text-slate-200">UN News</strong>,{' '}
+              <strong className="text-slate-200">ipwho.is / GeoJS</strong>,{' '}
+              <strong className="text-slate-200">MapLibre / Deck.gl / Leaflet</strong>.
             </p>
             <p className="text-[11px] text-amber-200/90 bg-amber-950/30 border border-amber-500/30 rounded-lg p-2 leading-relaxed">
-              Quick reference tool only — not for real-time emergency situations. Developer assumes no liability; all accountability lies strictly with the user. Always consult local government authorities.
+              {LIABILITY_STATEMENT}
             </p>
+            <div className="flex items-center justify-between gap-3 text-[11px] px-0.5">
+              <a
+                href={PRIVACY_POLICY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-cyan-300 hover:text-cyan-200 underline underline-offset-2"
+              >
+                Privacy Policy
+              </a>
+              <a
+                href={TERMS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-cyan-300 hover:text-cyan-200 underline underline-offset-2"
+              >
+                Terms
+              </a>
+            </div>
             <button
               type="button"
               onClick={onOpenAbout}

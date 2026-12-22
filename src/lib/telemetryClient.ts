@@ -30,6 +30,12 @@ const WEATHER_TTL_MS = 10 * 60 * 1000;
 const GEOCODE_TTL_MS = 30 * 60 * 1000;
 const EONET_DETAIL_TTL_MS = 2 * 60 * 1000;
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+
+function resolveApiUrl(relativeApiPath: string): string {
+  return API_BASE_URL ? `${API_BASE_URL}${relativeApiPath}` : relativeApiPath;
+}
+
 // Once we detect we are hosted on a pure static host (e.g. GitHub Pages where /api/* returns 404 or HTML),
 // skip futile /api/* probes for the remainder of the session so every lookup is instant and console-clean.
 let staticHostDetected = false;
@@ -37,7 +43,7 @@ let staticHostDetected = false;
 async function tryApiJson<T>(relativeApiPath: string, signal?: AbortSignal): Promise<T | null> {
   if (staticHostDetected) return null;
   try {
-    const res = await fetch(relativeApiPath, signal ? { signal } : undefined);
+    const res = await fetch(resolveApiUrl(relativeApiPath), signal ? { signal } : undefined);
     const contentType = (res.headers.get('content-type') || '').toLowerCase();
     if (!res.ok || !contentType.includes('application/json')) {
       if (res.status === 404 || res.status === 405 || contentType.includes('text/html')) {
