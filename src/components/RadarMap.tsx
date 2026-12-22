@@ -229,12 +229,68 @@ const WIND_SEEDS: WindSeed[] = Array.from({ length: 160 }, (_, i) => {
   };
 });
 
-function getWorldOverviewZoom(containerWidth: number, vm: ViewMode): number {
+function getGlobeCanvasPadding(containerWidth: number, compactLayout = false): {
+  topPad: number;
+  bottomPad: number;
+  horizPad: number;
+} {
+  const safeW = Math.max(240, containerWidth);
+  return {
+    topPad: safeW < 640 ? 78 : 52,
+    bottomPad: compactLayout ? 44 : 26,
+    horizPad: compactLayout ? 20 : 36,
+  };
+}
+
+function getWorldOverviewLayout(
+  containerWidth: number,
+  containerHeight: number,
+  vm: ViewMode,
+  compactLayout = false,
+  fovDeg = 36.87
+): { zoom: number; center: [number, number] } {
+  const safeW = Math.max(240, containerWidth);
+  const safeH = Math.max(220, containerHeight);
+
   if (vm === '3D') {
-    return containerWidth < 640 ? 1.05 : 1.55;
+    const { topPad, bottomPad, horizPad } = getGlobeCanvasPadding(safeW, compactLayout);
+    const usableW = Math.max(140, safeW - horizPad);
+    // Keep vertical sizing symmetric around canvas center so top & bottom HUD insets stay clear
+    const symmetricVertPad = Math.max(topPad, bottomPad) * 2;
+    const usableH = Math.max(140, safeH - symmetricVertPad);
+    const limitingPx = Math.min(usableW, usableH);
+
+    const targetScreenRadius = (limitingPx * 0.94) / 2;
+    const fovRad = (Math.max(15, Math.min(75, fovDeg)) * Math.PI) / 180;
+    const focalPx = (0.5 / Math.tan(fovRad / 2)) * safeH;
+    const globeRadiusPx =
+      (targetScreenRadius * targetScreenRadius +
+        targetScreenRadius * Math.sqrt(targetScreenRadius * targetScreenRadius + focalPx * focalPx)) /
+      focalPx;
+    const overviewCenterLat = 15;
+    const worldSize = globeRadiusPx * 2 * Math.PI * Math.cos((overviewCenterLat * Math.PI) / 180);
+    const zoom = Math.max(0.15, Math.min(2.65, Number(Math.log2(worldSize / 512).toFixed(2))));
+    return { zoom, center: [10, overviewCenterLat] };
   }
-  const fitZoom = Math.log2(Math.max(320, containerWidth) / 512);
-  return Math.max(0.45, Math.min(1.65, Number(fitZoom.toFixed(2))));
+
+  const fitZoom = Math.log2(Math.max(320, safeW) / 512);
+  return {
+    zoom: Math.max(0.45, Math.min(1.65, Number(fitZoom.toFixed(2)))),
+    center: [10, 18],
+  };
+}
+
+function getCanvasGlobeOverviewRadius(
+  containerWidth: number,
+  containerHeight: number,
+  compactLayout = false
+): number {
+  const safeW = Math.max(240, containerWidth);
+  const safeH = Math.max(220, containerHeight);
+  const { topPad, bottomPad, horizPad } = getGlobeCanvasPadding(safeW, compactLayout);
+  const usableW = Math.max(140, safeW - horizPad);
+  const usableH = Math.max(140, safeH - Math.max(topPad, bottomPad) * 2);
+  return Math.max(76, Math.min(usableW, usableH) * 0.45);
 }
 
 function isWebGLSupported(): boolean {
@@ -516,6 +572,8 @@ function MapLibreDeckViewport({
   const isDraggingRef = useRef(false);
   const lastTouchInputRef = useRef(false);
   const lockedTargetRef = useRef<{ lat: number; lng: number } | null>(null);
+  const overviewActiveRef = useRef<boolean>(!probeCoords);
+  const resizeFitTimerRef = useRef<number | null>(null);
   const lastReanchoredKeyRef = useRef<string | null>(null);
   const activeZoomGoalRef = useRef<number | null>(null);
   const [polarClampedNotice, setPolarClampedNotice] = useState(false);
@@ -629,14 +687,19 @@ function MapLibreDeckViewport({
     const container = containerRef.current;
     if (!container) return;
 
-    const initialZoom = getWorldOverviewZoom(container.clientWidth, latestPropsRef.current.viewMode);
+    const initialLayout = getWorldOverviewLayout(
+      container.clientWidth,
+      container.clientHeight,
+      latestPropsRef.current.viewMode,
+      latestPropsRef.current.compactLayout
+    );
 
     const map = new maplibregl.Map({
       container,
       style: OPENFREEMAP_LIGHT_STYLE,
-      center: [10, 18],
-      zoom: initialZoom,
-      minZoom: 0.35,
+      center: initialLayout.center,
+      zoom: initialLayout.zoom,
+      minZoom: 0.1,
       maxZoom: 18,
       attributionControl: false,
     });
@@ -908,12 +971,13 @@ function MapLibreDeckViewport({
     });
 
     const handleCornerZoomClick = (ev: MouseEvent) => {
-      const target = lockedTargetRef.current;
-      if (!target) return;
       const btn = (ev.target as HTMLElement | null)?.closest(
         '.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out'
       );
       if (!btn) return;
+      overviewActiveRef.current = false;
+      const target = lockedTargetRef.current;
+      if (!target) return;
       ev.preventDefault();
       ev.stopPropagation();
       const delta = btn.classList.contains('maplibregl-ctrl-zoom-in') ? 1 : -1;
@@ -934,6 +998,9 @@ function MapLibreDeckViewport({
     container.addEventListener('click', handleCornerZoomClick, true);
 
     const handleLockedWheelWhileOffCenter = (ev: WheelEvent) => {
+      if (Math.abs(ev.deltaY) >= 1) {
+        overviewActiveRef.current = false;
+      }
       const target = lockedTargetRef.current;
       if (!target || isDraggingRef.current) return;
       if (Math.abs(ev.deltaY) < 1) return;
@@ -976,7 +1043,15 @@ function MapLibreDeckViewport({
     container.addEventListener('pointerdown', handleTouchOrPointerMark, true);
     container.addEventListener('pointermove', handleTouchOrPointerMark, true);
 
+    const handleContainerTouchStart = (ev: TouchEvent) => {
+      if (ev.touches.length >= 2) {
+        overviewActiveRef.current = false;
+      }
+    };
+    container.addEventListener('touchstart', handleContainerTouchStart, { passive: true });
+
     map.on('dblclick', (ev) => {
+      overviewActiveRef.current = false;
       const target = lockedTargetRef.current;
       if (!target) return;
       const { rulerActive: ra, rulerPoints: rp, viewMode: vm } = latestPropsRef.current;
@@ -998,6 +1073,7 @@ function MapLibreDeckViewport({
 
     map.on('dragstart', () => {
       isDraggingRef.current = true;
+      overviewActiveRef.current = false;
       activeZoomGoalRef.current = null;
       if (lockedTargetRef.current) {
         lockedTargetRef.current = null;
@@ -1086,6 +1162,7 @@ function MapLibreDeckViewport({
                 ? 9.5
                 : 8.5;
         const nextZoom = Math.min(map.getMaxZoom(), Math.max(map.getZoom(), minSettlementZoom));
+        overviewActiveRef.current = false;
         lockedTargetRef.current = { lat: hitPlace.lat, lng: hitPlace.lng };
         lastReanchoredKeyRef.current = null;
         applyZoomAroundLock(map, true);
@@ -1103,19 +1180,56 @@ function MapLibreDeckViewport({
       onProbeRef.current(e.lngLat.lat, e.lngLat.lng);
     });
 
+    const scheduleGlobeOverviewRefit = () => {
+      if (resizeFitTimerRef.current !== null) {
+        window.clearTimeout(resizeFitTimerRef.current);
+      }
+      resizeFitTimerRef.current = window.setTimeout(() => {
+        resizeFitTimerRef.current = null;
+        const { viewMode: vm, compactLayout: cl } = latestPropsRef.current;
+        if (vm !== '3D' || !overviewActiveRef.current || isDraggingRef.current) return;
+        const fit = getWorldOverviewLayout(
+          container.clientWidth,
+          container.clientHeight,
+          '3D',
+          cl,
+          map.getVerticalFieldOfView()
+        );
+        if (Math.abs(map.getZoom() - fit.zoom) <= 0.03) return;
+        const reduceMotion =
+          typeof window !== 'undefined' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        map.easeTo({
+          center: fit.center,
+          zoom: fit.zoom,
+          duration: reduceMotion ? 0 : 520,
+          easing: smoothEaseInOut,
+          essential: true,
+        });
+      }, 140);
+    };
+
     const resizeObserver = new ResizeObserver(() => {
       map.resize();
+      scheduleGlobeOverviewRefit();
     });
     resizeObserver.observe(container);
+    window.addEventListener('orientationchange', scheduleGlobeOverviewRefit);
 
     mapRef.current = map;
     overlayRef.current = overlay;
 
     return () => {
+      if (resizeFitTimerRef.current !== null) {
+        window.clearTimeout(resizeFitTimerRef.current);
+        resizeFitTimerRef.current = null;
+      }
+      window.removeEventListener('orientationchange', scheduleGlobeOverviewRefit);
       container.removeEventListener('click', handleCornerZoomClick, true);
       container.removeEventListener('wheel', handleLockedWheelWhileOffCenter, true);
       container.removeEventListener('pointerdown', handleTouchOrPointerMark, true);
       container.removeEventListener('pointermove', handleTouchOrPointerMark, true);
+      container.removeEventListener('touchstart', handleContainerTouchStart);
       resizeObserver.disconnect();
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
@@ -1150,6 +1264,7 @@ function MapLibreDeckViewport({
     if (viewMode === '3D') {
       setPolarClampedNotice(false);
       if (pc && map.getZoom() > 5.5) {
+        overviewActiveRef.current = false;
         map.easeTo({
           center: [pc.lng, pc.lat],
           zoom: 2.5,
@@ -1158,9 +1273,29 @@ function MapLibreDeckViewport({
           essential: true,
         });
       } else if (locked) {
+        overviewActiveRef.current = false;
         map.easeTo({
           center: [locked.lng, locked.lat],
           duration: 650,
+          easing: smoothEaseInOut,
+          essential: true,
+        });
+      } else if (overviewActiveRef.current || !pc) {
+        overviewActiveRef.current = true;
+        const container = containerRef.current;
+        const fit = getWorldOverviewLayout(
+          container?.clientWidth ?? 1280,
+          container?.clientHeight ?? 720,
+          '3D',
+          latestPropsRef.current.compactLayout,
+          map.getVerticalFieldOfView()
+        );
+        map.easeTo({
+          center: fit.center,
+          zoom: fit.zoom,
+          pitch: 0,
+          bearing: 0,
+          duration: 750,
           easing: smoothEaseInOut,
           essential: true,
         });
@@ -1169,6 +1304,7 @@ function MapLibreDeckViewport({
       const clamped = clampMercatorLat(pc.lat);
       setPolarClampedNotice(clamped.clamped);
       if (clamped.clamped || locked) {
+        overviewActiveRef.current = false;
         const target = locked ?? pc;
         const safeTargetLat = clampMercatorLat(target.lat).lat;
         map.easeTo({
@@ -1180,6 +1316,24 @@ function MapLibreDeckViewport({
       }
     } else {
       setPolarClampedNotice(false);
+      if (overviewActiveRef.current) {
+        const container = containerRef.current;
+        const fit = getWorldOverviewLayout(
+          container?.clientWidth ?? 1280,
+          container?.clientHeight ?? 720,
+          '2D',
+          latestPropsRef.current.compactLayout
+        );
+        map.easeTo({
+          center: fit.center,
+          zoom: fit.zoom,
+          pitch: 0,
+          bearing: 0,
+          duration: 700,
+          easing: smoothEaseInOut,
+          essential: true,
+        });
+      }
     }
     map.triggerRepaint();
   }, [viewMode]);
@@ -1280,6 +1434,7 @@ function MapLibreDeckViewport({
         onRulerMapClickRef.current(userLocation.lat, userLocation.lng, 'My Location');
         return;
       }
+      overviewActiveRef.current = false;
       lockedTargetRef.current = { lat: userLocation.lat, lng: userLocation.lng };
       lastReanchoredKeyRef.current = null;
       applyZoomAroundLock(map, true);
@@ -1348,6 +1503,7 @@ function MapLibreDeckViewport({
     const { viewMode: vm, probeCoords: pc } = latestPropsRef.current;
 
     if (command.type === 'focus') {
+      overviewActiveRef.current = false;
       const rawLat = command.lat ?? pc?.lat ?? 18;
       const rawLng = command.lng ?? pc?.lng ?? 10;
       const clamped = vm === '2D' ? clampMercatorLat(rawLat) : { lat: rawLat, clamped: false };
@@ -1382,13 +1538,20 @@ function MapLibreDeckViewport({
       }
     } else if (command.type === 'seeAll') {
       setPolarClampedNotice(false);
+      overviewActiveRef.current = true;
       lockedTargetRef.current = null;
       applyZoomAroundLock(map, false);
-      const overviewZoom = getWorldOverviewZoom(containerRef.current?.clientWidth ?? 1280, vm);
+      const overviewLayout = getWorldOverviewLayout(
+        containerRef.current?.clientWidth ?? 1280,
+        containerRef.current?.clientHeight ?? 720,
+        vm,
+        latestPropsRef.current.compactLayout,
+        map.getVerticalFieldOfView()
+      );
       map.stop();
       map.flyTo({
-        center: [10, 18],
-        zoom: overviewZoom,
+        center: overviewLayout.center,
+        zoom: overviewLayout.zoom,
         pitch: 0,
         bearing: 0,
         duration: 1050,
@@ -1397,6 +1560,7 @@ function MapLibreDeckViewport({
         essential: true,
       });
     } else if (command.type === 'zoomIn' || command.type === 'zoomOut') {
+      overviewActiveRef.current = false;
       const delta = command.type === 'zoomIn' ? 1 : -1;
       const locked = lockedTargetRef.current;
       if (locked) {
@@ -1776,6 +1940,7 @@ function LeafletFallbackMap({
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchDistRef = useRef<number | null>(null);
   const lockedTargetRef = useRef<{ lat: number; lng: number } | null>(null);
+  const overviewActiveRef = useRef<boolean>(!probeCoords);
   const isDraggingRef = useRef(false);
 
   const applyLeafletZoomLock = useCallback((map: L.Map, locked: boolean) => {
@@ -1797,8 +1962,8 @@ function LeafletFallbackMap({
   const onCancelRulerRef = useRef(onCancelRuler);
   onCancelRulerRef.current = onCancelRuler;
 
-  const latestRef = useRef({ viewMode, probeCoords, rulerActive, rulerPoints });
-  latestRef.current = { viewMode, probeCoords, rulerActive, rulerPoints };
+  const latestRef = useRef({ viewMode, compactLayout, probeCoords, rulerActive, rulerPoints });
+  latestRef.current = { viewMode, compactLayout, probeCoords, rulerActive, rulerPoints };
 
   const filteredHazards = useMemo(() => {
     return hazards.filter((h) => {
@@ -2102,6 +2267,7 @@ function LeafletFallbackMap({
     if (!map || !command) return;
     const { viewMode: vm, probeCoords: pc } = latestRef.current;
     if (command.type === 'focus') {
+      overviewActiveRef.current = false;
       const rawLat = command.lat ?? pc?.lat ?? 18;
       const rawLng = command.lng ?? pc?.lng ?? 10;
       const lat = clampMercatorLat(rawLat).lat;
@@ -2112,17 +2278,27 @@ function LeafletFallbackMap({
       globeRotRef.current.targetX = -(rawLat * Math.PI) / 180;
       globeRotRef.current.targetY = -(rawLng * Math.PI) / 180;
       if (command.zoom && command.zoom >= 10) {
-        globeRotRef.current.radius = Math.min(360, globeRotRef.current.radius + 70);
+        globeRotRef.current.radius = Math.min(480, globeRotRef.current.radius + 70);
       }
     } else if (command.type === 'seeAll') {
+      overviewActiveRef.current = true;
       lockedTargetRef.current = null;
       applyLeafletZoomLock(map, false);
       const overviewZoom = (mapElRef.current?.clientWidth ?? 1280) < 640 ? 1 : 2;
       map.stop();
       map.flyTo([15, 10], overviewZoom, { animate: true, duration: 1.0, easeLinearity: 0.18 });
+      const canvas = globeCanvasRef.current;
+      if (canvas?.parentElement) {
+        globeRotRef.current.radius = getCanvasGlobeOverviewRadius(
+          canvas.parentElement.clientWidth,
+          canvas.parentElement.clientHeight,
+          latestRef.current.compactLayout
+        );
+      }
     } else if (command.type === 'zoomIn') {
+      overviewActiveRef.current = false;
       if (vm === '3D') {
-        globeRotRef.current.radius = Math.min(360, globeRotRef.current.radius + 28);
+        globeRotRef.current.radius = Math.min(480, globeRotRef.current.radius + 28);
       } else if (lockedTargetRef.current) {
         const safeLat = clampMercatorLat(lockedTargetRef.current.lat).lat;
         const nextZoom = Math.min(map.getMaxZoom(), map.getZoom() + 1);
@@ -2135,8 +2311,9 @@ function LeafletFallbackMap({
         map.zoomIn(1);
       }
     } else if (command.type === 'zoomOut') {
+      overviewActiveRef.current = false;
       if (vm === '3D') {
-        globeRotRef.current.radius = Math.max(140, globeRotRef.current.radius - 28);
+        globeRotRef.current.radius = Math.max(85, globeRotRef.current.radius - 28);
       } else if (lockedTargetRef.current) {
         const safeLat = clampMercatorLat(lockedTargetRef.current.lat).lat;
         const nextZoom = Math.max(map.getMinZoom(), map.getZoom() - 1);
@@ -2227,15 +2404,23 @@ function LeafletFallbackMap({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const resize = () => {
+    const resize = (forceOverviewFit = false) => {
       const parent = canvas.parentElement;
       if (!parent) return;
       canvas.width = parent.clientWidth;
       canvas.height = parent.clientHeight;
-      globeRotRef.current.radius = Math.min(canvas.width, canvas.height) * 0.34;
+      if (forceOverviewFit || overviewActiveRef.current) {
+        globeRotRef.current.radius = getCanvasGlobeOverviewRadius(
+          parent.clientWidth,
+          parent.clientHeight,
+          latestRef.current.compactLayout
+        );
+      }
     };
-    resize();
-    window.addEventListener('resize', resize);
+    resize(overviewActiveRef.current);
+    const handleViewportChange = () => resize(false);
+    window.addEventListener('resize', handleViewportChange);
+    window.addEventListener('orientationchange', handleViewportChange);
 
     let rafId = 0;
     const render = () => {
@@ -2294,7 +2479,8 @@ function LeafletFallbackMap({
     return () => {
       document.removeEventListener('visibilitychange', handleVisibility);
       cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
+      window.removeEventListener('resize', handleViewportChange);
+      window.removeEventListener('orientationchange', handleViewportChange);
     };
   }, [viewMode, currentCity, theme]);
 
@@ -2324,16 +2510,18 @@ function LeafletFallbackMap({
               const dy = e.clientY - prev.y;
               pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
               if (pointersRef.current.size === 2) {
+                overviewActiveRef.current = false;
                 const pts = Array.from(pointersRef.current.values());
                 const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
                 if (pinchDistRef.current !== null) {
                   globeRotRef.current.radius = Math.max(
-                    130,
-                    Math.min(380, globeRotRef.current.radius + (dist - pinchDistRef.current) * 0.6)
+                    85,
+                    Math.min(480, globeRotRef.current.radius + (dist - pinchDistRef.current) * 0.6)
                   );
                 }
                 pinchDistRef.current = dist;
               } else {
+                overviewActiveRef.current = false;
                 if (lockedTargetRef.current) {
                   lockedTargetRef.current = null;
                   if (leafletMapRef.current) applyLeafletZoomLock(leafletMapRef.current, false);
@@ -2354,9 +2542,10 @@ function LeafletFallbackMap({
               pinchDistRef.current = null;
             }}
             onWheel={(e) => {
+              overviewActiveRef.current = false;
               globeRotRef.current.radius = Math.max(
-                130,
-                Math.min(380, globeRotRef.current.radius - e.deltaY * 0.2)
+                85,
+                Math.min(480, globeRotRef.current.radius - e.deltaY * 0.2)
               );
             }}
           />
