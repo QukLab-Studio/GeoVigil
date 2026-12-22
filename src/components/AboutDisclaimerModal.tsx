@@ -20,8 +20,10 @@ import {
   CONTACT_EMAIL,
   DEVELOPER_NAME,
   EFFECTIVE_DATE,
+  INDEPENDENCE_STATEMENT,
   LIABILITY_STATEMENT,
   LOCAL_DISCLAIMER_VERSION,
+  PRIMARY_DATA_SOURCE_LINKS,
   PRIVACY_POLICY_URL,
   PUBLISHER_COUNTRY,
   PUBLISHER_NAME,
@@ -30,39 +32,6 @@ import {
   WEBSITE_URL,
   type LocalAccountabilityState,
 } from '../lib/accountability';
-
-const PRIMARY_DATA_SOURCE_LINKS = [
-  {
-    name: 'USGS',
-    description: 'Earthquake Hazards Program seismic GeoJSON telemetry',
-    url: 'https://earthquake.usgs.gov',
-  },
-  {
-    name: 'GDACS',
-    description: 'UN OCHA & European Commission multi-hazard disaster alerts',
-    url: 'https://www.gdacs.org',
-  },
-  {
-    name: 'NASA EONET',
-    description: 'Earth Observatory Natural Event Tracker wildfires, storms & tracks',
-    url: 'https://eonet.gsfc.nasa.gov',
-  },
-  {
-    name: 'NOAA',
-    description: 'National Weather Service, PTWC & NTWC tsunami feeds',
-    url: 'https://www.tsunami.gov',
-  },
-  {
-    name: 'Open-Meteo.com',
-    description: 'Global weather forecasts, air quality (CAMS) & GeoNames search',
-    url: 'https://open-meteo.com',
-  },
-  {
-    name: 'UN News',
-    description: 'United Nations Peace & Security RSS headline dispatches',
-    url: 'https://news.un.org/en/news/topic/peace-and-security',
-  },
-] as const;
 
 interface AboutDisclaimerModalProps {
   open: boolean;
@@ -393,6 +362,9 @@ export default function AboutDisclaimerModal({
 
             <p className="text-xs text-slate-100 leading-relaxed">
               {LIABILITY_STATEMENT}
+            </p>
+            <p className="text-xs text-white font-medium leading-relaxed">
+              {INDEPENDENCE_STATEMENT}
             </p>
 
             <div className="pt-1 flex flex-wrap items-center gap-4 text-[11px]">

@@ -11,6 +11,7 @@ interface DisasterLegendProps {
   hazardsUpdatedAt?: string | null;
   isHazardsStale?: boolean;
   hazardsError?: string | null;
+  onRetryHazards?: () => void;
   onSelectHazard?: (hazard: HazardEvent) => void;
   onFocusHazardLocation?: (hazard: HazardEvent) => void;
   defaultExpanded?: boolean;
@@ -59,6 +60,7 @@ export default function DisasterLegend({
   hazardsUpdatedAt = null,
   isHazardsStale = false,
   hazardsError = null,
+  onRetryHazards,
   onSelectHazard,
   onFocusHazardLocation,
   defaultExpanded = true,
@@ -254,19 +256,32 @@ export default function DisasterLegend({
         <div className="flex items-center justify-between gap-2 text-slate-300 font-mono-tabular">
           <span className="truncate text-slate-400">USGS · GDACS · EONET · NOAA · UN News</span>
           <span className={isHazardsStale ? 'text-amber-300 font-semibold shrink-0' : 'text-cyan-300 shrink-0'}>
-            {hazardsUpdatedAt ? `Updated ${updatedTimeLabel}` : 'Loading...'}
+            {hazardsUpdatedAt
+              ? `${isHazardsStale ? 'Out of date · ' : 'Updated '}${updatedTimeLabel}`
+              : 'Loading...'}
           </span>
         </div>
         {hasFeedIssue && (
-          <div className="flex items-start gap-1.5 text-amber-300 leading-snug">
-            <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" aria-hidden="true" />
-            <span>
-              {hazardsError
-                ? `Feed sync failed: ${hazardsError}`
-                : degradedSources.length > 0
-                  ? `Feed unavailable: ${degradedSources.map((s) => s.name).join(', ')}`
-                  : 'Hazard data may be out of date.'}
-            </span>
+          <div className="flex items-start justify-between gap-2 text-amber-300 leading-snug">
+            <div className="flex items-start gap-1.5 min-w-0">
+              <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                {hazardsError
+                  ? hazardsError
+                  : degradedSources.length > 0
+                    ? `Feed unavailable: ${degradedSources.map((s) => s.name).join(', ')}`
+                    : 'Hazard data is out of date.'}
+              </span>
+            </div>
+            {hazardsError && onRetryHazards && (
+              <button
+                type="button"
+                onClick={onRetryHazards}
+                className="underline font-semibold text-amber-200 hover:text-white cursor-pointer shrink-0"
+              >
+                Retry
+              </button>
+            )}
           </div>
         )}
       </div>

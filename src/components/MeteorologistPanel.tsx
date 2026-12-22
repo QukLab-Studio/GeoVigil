@@ -80,12 +80,12 @@ export function MeteorologistContent({
 
   if (weatherError && !weather) {
     return (
-      <div className="p-4 flex items-center justify-between gap-4 bg-slate-900/70 border-t border-slate-800 text-xs text-slate-300">
-        <span>Unable to load live meteorological telemetry: {weatherError}</span>
+      <div className="p-4 flex flex-wrap items-center justify-between gap-3 bg-amber-950/35 border-t border-amber-500/40 text-xs text-amber-100">
+        <span>{weatherError}</span>
         <button
           type="button"
           onClick={onRetryWeather}
-          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold flex items-center gap-1.5 cursor-pointer"
+          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
         >
           <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Retry</span>
@@ -101,7 +101,30 @@ export function MeteorologistContent({
     weather.uvMax >= 8 ? 'text-rose-400' : weather.uvMax >= 5 ? 'text-amber-300' : 'text-emerald-400';
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 p-4">
+    <div className="space-y-2">
+      {weatherError && (
+        <div
+          role="status"
+          className="mx-4 mt-4 px-3 py-2 rounded-xl bg-amber-950/45 border border-amber-500/45 text-xs text-amber-100 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+            <span className="font-semibold text-amber-200 uppercase text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 shrink-0">
+              Out of date
+            </span>
+            <span className="truncate">{weatherError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onRetryWeather}
+            className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <RefreshCw className="w-3 h-3" aria-hidden="true" />
+            <span>Retry</span>
+          </button>
+        </div>
+      )}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 p-4">
       {/* 1. Hourly Weather Progression */}
       <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col gap-2.5">
         <h3 className="text-[11px] font-bold uppercase tracking-wider text-cyan-400">
@@ -242,6 +265,7 @@ export function MeteorologistContent({
           </div>
         </div>
       </div>
+      </div>
     </div>
   );
 }
@@ -297,6 +321,11 @@ export default function MeteorologistPanel(props: MeteorologistPanelProps) {
 
           <div className="flex items-center gap-3 font-mono-tabular text-xs shrink-0">
             <span className="text-cyan-300 hidden lg:inline">{dateTimeStr}</span>
+            {props.weatherError && (
+              <span className="text-amber-300 font-semibold">
+                {weather ? 'Out of date' : 'Connection error'}
+              </span>
+            )}
             {weather && (
               <>
                 <span className="text-slate-200">
@@ -315,6 +344,16 @@ export default function MeteorologistPanel(props: MeteorologistPanelProps) {
             />
           </div>
         </button>
+        {props.weatherError && (
+          <button
+            type="button"
+            onClick={props.onRetryWeather}
+            className="shrink-0 px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+          >
+            <RefreshCw className="w-3 h-3" aria-hidden="true" />
+            <span>Retry</span>
+          </button>
+        )}
         {weather && (
           <a
             href="https://open-meteo.com/"

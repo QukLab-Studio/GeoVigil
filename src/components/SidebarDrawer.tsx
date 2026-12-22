@@ -23,12 +23,13 @@ import {
   CONTACT_EMAIL,
   DEVELOPER_NAME,
   EFFECTIVE_DATE,
+  INDEPENDENCE_STATEMENT,
   LIABILITY_STATEMENT,
   PRIVACY_POLICY_URL,
   PUBLISHER_NAME,
   TERMS_URL,
 } from '../lib/accountability';
-import { fetchTelemetryGeocode } from '../lib/telemetryClient';
+import { CONNECTION_ERROR_MESSAGE, fetchTelemetryGeocode } from '../lib/telemetryClient';
 import type {
   CityHub,
   ConfigStatusResponse,
@@ -180,6 +181,7 @@ export default function SidebarDrawer({
   const [globalResults, setGlobalResults] = useState<GeocodeResult[]>([]);
   const [searchingGlobal, setSearchingGlobal] = useState(false);
   const [globalSearchError, setGlobalSearchError] = useState<string | null>(null);
+  const [geocodeRetryNonce, setGeocodeRetryNonce] = useState(0);
   const [expandedRegions, setExpandedRegions] = useState<Record<string, boolean>>({});
   const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -250,8 +252,7 @@ export default function SidebarDrawer({
         })
         .catch((err) => {
           if (err instanceof DOMException && err.name === 'AbortError') return;
-          setGlobalResults([]);
-          setGlobalSearchError(err instanceof Error ? err.message : 'Lookup unavailable');
+          setGlobalSearchError(err instanceof Error ? err.message : CONNECTION_ERROR_MESSAGE);
           setSearchingGlobal(false);
         });
     }, 260);
@@ -260,7 +261,7 @@ export default function SidebarDrawer({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [rawTrimmed]);
+  }, [rawTrimmed, geocodeRetryNonce]);
 
   const filteredRegions = useMemo(() => {
     const entries = Object.entries(REGIONS_DATA);
@@ -475,6 +476,11 @@ export default function SidebarDrawer({
                   <span className="flex items-center gap-1.5">
                     <Globe className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Global Place Lookup</span>
+                    {globalSearchError && globalResults.length > 0 && (
+                      <span className="text-[9px] px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                        Out of date
+                      </span>
+                    )}
                   </span>
                   {searchingGlobal && (
                     <span className="flex items-center gap-1 text-slate-300 font-mono-tabular">
@@ -483,6 +489,19 @@ export default function SidebarDrawer({
                     </span>
                   )}
                 </div>
+
+                {globalSearchError && (
+                  <div className="rounded-lg border border-amber-500/40 bg-amber-950/35 px-2.5 py-1.5 text-[11px] text-amber-200 flex items-center justify-between gap-2">
+                    <span className="leading-snug">{globalSearchError}</span>
+                    <button
+                      type="button"
+                      onClick={() => setGeocodeRetryNonce((n) => n + 1)}
+                      className="underline font-semibold text-amber-100 hover:text-white cursor-pointer shrink-0"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
 
                 {globalResults.length > 0 ? (
                   <div className="space-y-1">
@@ -510,11 +529,9 @@ export default function SidebarDrawer({
                       </button>
                     ))}
                   </div>
-                ) : !searchingGlobal ? (
+                ) : !searchingGlobal && !globalSearchError ? (
                   <p className="text-[11px] text-slate-400 px-1">
-                    {globalSearchError
-                      ? `Global geocode lookup error: ${globalSearchError}`
-                      : `No global city coordinates matched "${rawTrimmed}".`}
+                    No global city coordinates matched &ldquo;{rawTrimmed}&rdquo;.
                   </p>
                 ) : null}
 
@@ -997,18 +1014,29 @@ export default function SidebarDrawer({
                 </div>
 
                 {(hazardsError || isHazardsStale || sources.some((s) => s.status === 'degraded')) && (
-                  <div className="rounded-lg border border-amber-500/40 bg-amber-950/35 px-2.5 py-2 text-[11px] text-amber-200 flex items-start gap-1.5 leading-snug">
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>
-                      {hazardsError
-                        ? `Feed request failed: ${hazardsError}`
-                        : sources.some((s) => s.status === 'degraded')
-                          ? `One or more hazard feeds failed (${sources
-                              .filter((s) => s.status === 'degraded')
-                              .map((s) => s.name)
-                              .join(', ')}).`
-                          : 'Hazard telemetry is out of date.'}
+                  <div className="rounded-lg border border-amber-500/40 bg-amber-950/35 px-2.5 py-2 text-[11px] text-amber-200 flex items-start justify-between gap-2 leading-snug">
+                    <span className="flex items-start gap-1.5 min-w-0">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>
+                        {hazardsError
+                          ? hazardsError
+                          : sources.some((s) => s.status === 'degraded')
+                            ? `One or more hazard feeds failed (${sources
+                                .filter((s) => s.status === 'degraded')
+                                .map((s) => s.name)
+                                .join(', ')}).`
+                            : 'Hazard telemetry is out of date.'}
+                        {isHazardsStale && hazards.length > 0 ? ' Shown data is out of date.' : ''}
+                      </span>
                     </span>
+                    <button
+                      type="button"
+                      onClick={onRefreshFeeds}
+                      disabled={loadingHazards}
+                      className="underline font-semibold text-amber-100 hover:text-white cursor-pointer shrink-0 disabled:opacity-60"
+                    >
+                      Retry
+                    </button>
                   </div>
                 )}
 
@@ -1199,6 +1227,9 @@ export default function SidebarDrawer({
             </p>
             <p className="text-[11px] text-amber-200/90 bg-amber-950/30 border border-amber-500/30 rounded-lg p-2 leading-relaxed">
               {LIABILITY_STATEMENT}
+            </p>
+            <p className="text-[11px] text-slate-300 leading-snug">
+              {INDEPENDENCE_STATEMENT}
             </p>
             <div className="flex items-center justify-between gap-3 text-[11px] px-0.5">
               <a

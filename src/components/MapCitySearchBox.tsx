@@ -1,7 +1,7 @@
 import { Globe, Loader2, MapPin, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ALL_CITIES, findHazardsNear, getCityLocalTime } from '../data/regions';
-import { fetchTelemetryGeocode } from '../lib/telemetryClient';
+import { CONNECTION_ERROR_MESSAGE, fetchTelemetryGeocode } from '../lib/telemetryClient';
 import type { CityHub, GeocodeResult, HazardEvent } from '../types/radar';
 import { useViewportTooltip } from './ViewportTooltip';
 
@@ -102,8 +102,11 @@ export default function MapCitySearchBox({
     });
   }, [totalResultsCount]);
 
+  const activeControllerRef = useRef<AbortController | null>(null);
+
   // Execute global search
   const performGlobalSearch = useCallback((searchTerm: string, autoSelect = false) => {
+    activeControllerRef.current?.abort();
     if (searchTerm.length < 2) {
       setGlobalResults([]);
       setSearchingGlobal(false);
@@ -112,11 +115,13 @@ export default function MapCitySearchBox({
     }
 
     const controller = new AbortController();
+    activeControllerRef.current = controller;
     setSearchingGlobal(true);
     setSearchError(null);
 
     fetchTelemetryGeocode(searchTerm, controller.signal)
       .then((results) => {
+        if (activeControllerRef.current !== controller) return;
         setGlobalResults(results);
         setSearchingGlobal(false);
         if (autoSelect && results[0]) {
@@ -125,17 +130,16 @@ export default function MapCitySearchBox({
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        setGlobalResults([]);
-        setSearchError(err instanceof Error ? err.message : 'Lookup unavailable');
+        if (activeControllerRef.current !== controller) return;
+        setSearchError(err instanceof Error ? err.message : CONNECTION_ERROR_MESSAGE);
         setSearchingGlobal(false);
       });
-
-    return () => controller.abort();
   }, []);
 
   // Debounced live global geocode search
   useEffect(() => {
     if (!open || rawTrimmed.length < 2) {
+      activeControllerRef.current?.abort();
       setGlobalResults([]);
       setSearchingGlobal(false);
       setSearchError(null);
@@ -147,7 +151,10 @@ export default function MapCitySearchBox({
       performGlobalSearch(rawTrimmed, autoSelectOnArrival);
     }, 240);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      activeControllerRef.current?.abort();
+    };
   }, [open, rawTrimmed, performGlobalSearch, autoSelectOnArrival]);
 
   if (!open) return null;
@@ -315,9 +322,14 @@ export default function MapCitySearchBox({
             {rawTrimmed.length >= 2 && (
               <div className="space-y-1 pt-1">
                 <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-cyan-400 px-1">
-                  <span className="flex items-center gap-1">
+                  <span className="flex items-center gap-1.5">
                     <Globe className="w-3 h-3" aria-hidden="true" />
                     <span>Worldwide Map Locations</span>
+                    {searchError && globalResults.length > 0 && (
+                      <span className="text-[9px] px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 normal-case">
+                        Out of date
+                      </span>
+                    )}
                   </span>
                   {searchingGlobal && (
                     <span className="flex items-center gap-1 text-slate-300">
@@ -326,6 +338,19 @@ export default function MapCitySearchBox({
                     </span>
                   )}
                 </div>
+
+                {searchError && (
+                  <div className="rounded-lg border border-amber-500/40 bg-amber-950/35 px-2.5 py-2 text-xs text-amber-200 flex items-center justify-between gap-2">
+                    <span className="leading-snug">{searchError}</span>
+                    <button
+                      type="button"
+                      onClick={() => performGlobalSearch(rawTrimmed, false)}
+                      className="underline font-semibold text-amber-100 hover:text-white cursor-pointer shrink-0"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
 
                 {globalResults.length > 0 ? (
                   <div className="space-y-1">
@@ -371,11 +396,9 @@ export default function MapCitySearchBox({
                         : `Searching worldwide map for "${rawTrimmed}"...`}
                     </span>
                   </div>
-                ) : matchingHubs.length === 0 ? (
+                ) : matchingHubs.length === 0 && !searchError ? (
                   <div className="p-2 text-xs text-slate-400 bg-slate-900/40 rounded-lg border border-slate-800/80">
-                    {searchError
-                      ? `Lookup unavailable: ${searchError}`
-                      : `No cities found matching "${rawTrimmed}". Try searching by city name, state, or country.`}
+                    {`No cities found matching "${rawTrimmed}". Try searching by city name, state, or country.`}
                   </div>
                 ) : null}
               </div>

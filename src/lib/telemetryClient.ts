@@ -5,30 +5,19 @@ import type {
   HazardsApiResponse,
   WeatherTelemetry,
 } from '../types/radar';
-import {
-  type NetworkLocateResult,
-  buildConfigStatusUniversal,
-  loadEonetEventDetailUniversal,
-  loadGeocodePayloadUniversal,
-  loadHazardsPayloadUniversal,
-  loadNetworkLocateUniversal,
-  loadWeatherPayloadUniversal,
-} from './publicFeeds';
+import type { NetworkLocateResult } from './publicFeeds';
 
-interface CacheEntry<T> {
-  expiresAt: number;
-  data: T;
+export const CONNECTION_ERROR_MESSAGE = 'Unable to load - check your connection and retry';
+
+export class ApiRateLimitError extends Error {
+  readonly cooldownRemainingSec?: number;
+
+  constructor(message: string, cooldownRemainingSec?: number) {
+    super(message);
+    this.name = 'ApiRateLimitError';
+    this.cooldownRemainingSec = cooldownRemainingSec;
+  }
 }
-
-const hazardsFallbackCache = new Map<string, CacheEntry<HazardsApiResponse>>();
-const weatherFallbackCache = new Map<string, CacheEntry<WeatherTelemetry>>();
-const geocodeFallbackCache = new Map<string, CacheEntry<GeocodeResult[]>>();
-const eonetDetailFallbackCache = new Map<string, CacheEntry<EonetEventDetail>>();
-
-const HAZARDS_TTL_MS = 45 * 1000;
-const WEATHER_TTL_MS = 10 * 60 * 1000;
-const GEOCODE_TTL_MS = 30 * 60 * 1000;
-const EONET_DETAIL_TTL_MS = 2 * 60 * 1000;
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
 
@@ -36,35 +25,74 @@ function resolveApiUrl(relativeApiPath: string): string {
   return API_BASE_URL ? `${API_BASE_URL}${relativeApiPath}` : relativeApiPath;
 }
 
-// Once we detect we are hosted on a pure static host (e.g. GitHub Pages where /api/* returns 404 or HTML),
-// skip futile /api/* probes for the remainder of the session so every lookup is instant and console-clean.
-let staticHostDetected = false;
-
-async function tryApiJson<T>(relativeApiPath: string, signal?: AbortSignal): Promise<T | null> {
-  if (staticHostDetected) return null;
+async function fetchApiJson<T>(
+  relativeApiPath: string,
+  options?: { signal?: AbortSignal; allowLocateMessage?: boolean }
+): Promise<T> {
+  let res: Response;
   try {
-    const res = await fetch(resolveApiUrl(relativeApiPath), signal ? { signal } : undefined);
-    const contentType = (res.headers.get('content-type') || '').toLowerCase();
-    if (!res.ok || !contentType.includes('application/json')) {
-      if (res.status === 404 || res.status === 405 || contentType.includes('text/html')) {
-        staticHostDetected = true;
-      }
-      return null;
-    }
-    return (await res.json()) as T;
+    res = await fetch(
+      resolveApiUrl(relativeApiPath),
+      options?.signal ? { signal: options.signal } : undefined
+    );
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw err;
     }
-    staticHostDetected = true;
-    return null;
+    throw new Error(CONNECTION_ERROR_MESSAGE);
+  }
+
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  const isJson = contentType.includes('application/json');
+
+  if (!res.ok) {
+    if (isJson) {
+      try {
+        const body = (await res.json()) as {
+          error?: string;
+          rateLimited?: boolean;
+          cooldownRemainingSec?: number;
+        };
+        if (res.status === 429) {
+          const waitSec =
+            typeof body.cooldownRemainingSec === 'number' ? body.cooldownRemainingSec : undefined;
+          const msg = body.rateLimited && waitSec
+            ? `Manual refresh limited to once per minute. Please wait ${waitSec}s and retry.`
+            : 'Too many requests. Please wait a minute and retry.';
+          throw new ApiRateLimitError(msg, waitSec);
+        }
+        if (
+          options?.allowLocateMessage &&
+          res.status === 502 &&
+          body.error === 'Unable to determine your location'
+        ) {
+          throw new Error('Unable to determine your location');
+        }
+      } catch (err) {
+        if (
+          err instanceof ApiRateLimitError ||
+          (err instanceof Error && err.message === 'Unable to determine your location')
+        ) {
+          throw err;
+        }
+      }
+    }
+    throw new Error(CONNECTION_ERROR_MESSAGE);
+  }
+
+  if (!isJson) {
+    throw new Error(CONNECTION_ERROR_MESSAGE);
+  }
+
+  try {
+    return (await res.json()) as T;
+  } catch {
+    throw new Error(CONNECTION_ERROR_MESSAGE);
   }
 }
 
 export async function fetchTelemetryConfigStatus(): Promise<ConfigStatusResponse> {
-  const fromApi = await tryApiJson<ConfigStatusResponse>('/api/config/status');
-  if (fromApi) return fromApi;
-  return buildConfigStatusUniversal({ isServer: false });
+  return fetchApiJson<ConfigStatusResponse>('/api/config/status');
 }
 
 export async function fetchTelemetryHazards(
@@ -80,21 +108,7 @@ export async function fetchTelemetryHazards(
     params.set('force', '1');
   }
 
-  const fromApi = await tryApiJson<HazardsApiResponse>(`/api/hazards?${params.toString()}`);
-  if (fromApi) return fromApi;
-
-  const cacheKey = `${usgsFeed}:${minMag}`;
-  const cached = hazardsFallbackCache.get(cacheKey);
-  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
-    return cached.data;
-  }
-
-  const data = await loadHazardsPayloadUniversal(usgsFeed, minMag, { isServer: false });
-  hazardsFallbackCache.set(cacheKey, {
-    expiresAt: Date.now() + HAZARDS_TTL_MS,
-    data,
-  });
-  return data;
+  return fetchApiJson<HazardsApiResponse>(`/api/hazards?${params.toString()}`);
 }
 
 export async function fetchTelemetryWeather(
@@ -104,25 +118,10 @@ export async function fetchTelemetryWeather(
   signal?: AbortSignal
 ): Promise<WeatherTelemetry> {
   const tzParam = timezone ? `&timezone=${encodeURIComponent(timezone)}` : '';
-  const fromApi = await tryApiJson<WeatherTelemetry>(
+  return fetchApiJson<WeatherTelemetry>(
     `/api/weather?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}${tzParam}`,
-    signal
+    { signal }
   );
-  if (fromApi) return fromApi;
-
-  const tzKey = timezone || 'auto';
-  const cacheKey = `${lat.toFixed(2)},${lng.toFixed(2)},${tzKey}`;
-  const cached = weatherFallbackCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.data;
-  }
-
-  const data = await loadWeatherPayloadUniversal(lat, lng, tzKey, { isServer: false }, signal);
-  weatherFallbackCache.set(cacheKey, {
-    expiresAt: Date.now() + WEATHER_TTL_MS,
-    data,
-  });
-  return data;
 }
 
 export async function fetchTelemetryGeocode(
@@ -132,37 +131,24 @@ export async function fetchTelemetryGeocode(
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
 
-  const fromApi = await tryApiJson<{ results?: GeocodeResult[] }>(
+  const payload = await fetchApiJson<{ results?: GeocodeResult[] }>(
     `/api/geocode?q=${encodeURIComponent(trimmed)}`,
-    signal
+    { signal }
   );
-  if (fromApi && Array.isArray(fromApi.results)) {
-    return fromApi.results;
-  }
-
-  const cacheKey = trimmed.toLowerCase();
-  const cached = geocodeFallbackCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.data;
-  }
-
-  const results = await loadGeocodePayloadUniversal(trimmed, false, signal);
-  geocodeFallbackCache.set(cacheKey, {
-    expiresAt: Date.now() + GEOCODE_TTL_MS,
-    data: results,
-  });
-  return results;
+  return Array.isArray(payload.results) ? payload.results : [];
 }
 
 export async function fetchTelemetryNetworkLocate(
   signal?: AbortSignal
 ): Promise<NetworkLocateResult> {
-  const fromApi = await tryApiJson<NetworkLocateResult>('/api/locate', signal);
-  if (fromApi && Number.isFinite(fromApi.lat) && Number.isFinite(fromApi.lng)) {
-    return fromApi;
+  const data = await fetchApiJson<NetworkLocateResult>('/api/locate', {
+    signal,
+    allowLocateMessage: true,
+  });
+  if (!Number.isFinite(data.lat) || !Number.isFinite(data.lng)) {
+    throw new Error('Unable to determine your location');
   }
-
-  return loadNetworkLocateUniversal('', false, signal);
+  return data;
 }
 
 export async function fetchEonetEventDetail(
@@ -170,23 +156,12 @@ export async function fetchEonetEventDetail(
   signal?: AbortSignal
 ): Promise<EonetEventDetail> {
   const safeId = eventId.trim();
-  const fromApi = await tryApiJson<EonetEventDetail>(
+  const data = await fetchApiJson<EonetEventDetail>(
     `/api/eonet-event?id=${encodeURIComponent(safeId)}`,
-    signal
+    { signal }
   );
-  if (fromApi && Array.isArray(fromApi.observations)) {
-    return fromApi;
+  if (!Array.isArray(data.observations)) {
+    throw new Error(CONNECTION_ERROR_MESSAGE);
   }
-
-  const cached = eonetDetailFallbackCache.get(safeId);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.data;
-  }
-
-  const detail = await loadEonetEventDetailUniversal(safeId, false, signal);
-  eonetDetailFallbackCache.set(safeId, {
-    expiresAt: Date.now() + EONET_DETAIL_TTL_MS,
-    data: detail,
-  });
-  return detail;
+  return data;
 }

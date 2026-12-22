@@ -17,8 +17,44 @@ export const SUPPORT_HOURS = 'Monday to Friday, 09:00-18:00 SGT, excluding Singa
 export const LIABILITY_STATEMENT =
   'GeoVigil is a free reference tool. Information may be delayed, incomplete or wrong. It is not an official warning or emergency service. Do not rely on it for safety or evacuation decisions; follow your local authorities. To the extent the law allows, our liability is limited. Nothing here excludes liability that cannot be excluded by law.';
 
+export const INDEPENDENCE_STATEMENT =
+  'GeoVigil is an independent app. It is not affiliated with or endorsed by any government or agency.';
+
 export const ACCOUNTABILITY_STATEMENT =
   'I understand GeoVigil is a reference tool only and I will follow local authorities.';
+
+export const PRIMARY_DATA_SOURCE_LINKS = [
+  {
+    name: 'USGS',
+    description: 'Earthquake Hazards Program seismic GeoJSON telemetry',
+    url: 'https://earthquake.usgs.gov',
+  },
+  {
+    name: 'GDACS',
+    description: 'UN OCHA & European Commission multi-hazard disaster alerts',
+    url: 'https://www.gdacs.org',
+  },
+  {
+    name: 'NASA EONET',
+    description: 'Earth Observatory Natural Event Tracker wildfires, storms & tracks',
+    url: 'https://eonet.gsfc.nasa.gov',
+  },
+  {
+    name: 'NOAA',
+    description: 'National Weather Service, PTWC & NTWC tsunami feeds',
+    url: 'https://www.tsunami.gov',
+  },
+  {
+    name: 'Open-Meteo.com',
+    description: 'Global weather forecasts, air quality (CAMS) & GeoNames search',
+    url: 'https://open-meteo.com',
+  },
+  {
+    name: 'UN News',
+    description: 'United Nations Peace & Security RSS headline dispatches',
+    url: 'https://news.un.org/en/news/topic/peace-and-security',
+  },
+] as const;
 
 export interface LocalAccountabilityState {
   acknowledged: boolean;

@@ -17,3 +17,8 @@ GeoVigil is a free global weather, air quality and hazard reference map for web 
 - **Global Hazards & Advisories:** USGS, GDACS, NASA EONET, NOAA, UN News
 - **Map Tiles & Rendering:** OpenFreeMap, OpenStreetMap contributors, MapLibre GL JS, Deck.gl, Leaflet
 - **Optional IP Location Fallback (when GPS is unavailable):** ipwho.is, GeoJS
+
+## Build Configuration
+
+- **Web build (Netlify):** Leave `VITE_API_BASE_URL` unset so API requests use same-origin `/api/*` paths.
+- **Android package build:** Set `VITE_API_BASE_URL=https://geovigil.netlify.app` when building so API requests resolve to the GeoVigil Netlify API server.

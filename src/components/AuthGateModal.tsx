@@ -4,8 +4,10 @@ import {
   ACCOUNTABILITY_STATEMENT,
   DEVELOPER_NAME,
   EFFECTIVE_DATE,
+  INDEPENDENCE_STATEMENT,
   LIABILITY_STATEMENT,
   LOCAL_DISCLAIMER_VERSION,
+  PRIMARY_DATA_SOURCE_LINKS,
   PRIVACY_POLICY_URL,
   PUBLISHER_NAME,
   TERMS_URL,
@@ -102,6 +104,30 @@ export default function AuthGateModal({
             <p className="text-[11px] sm:text-xs text-slate-200 leading-relaxed">
               {LIABILITY_STATEMENT}
             </p>
+            <p className="text-[11px] sm:text-xs text-slate-100 font-medium leading-relaxed">
+              {INDEPENDENCE_STATEMENT}
+            </p>
+          </div>
+
+          {/* Visible Data Source Links */}
+          <div className="bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2 space-y-1.5 text-[11px]">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Data Sources
+            </span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {PRIMARY_DATA_SOURCE_LINKS.map((src) => (
+                <a
+                  key={src.name}
+                  href={src.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-cyan-300 hover:text-white underline underline-offset-2"
+                >
+                  <span>{src.name}</span>
+                  <ExternalLink className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                </a>
+              ))}
+            </div>
           </div>
 
           {/* Visible Privacy Policy & Terms Links */}

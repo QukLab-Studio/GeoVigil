@@ -20,8 +20,19 @@ interface CacheEntry<T> {
   data: T;
 }
 
+interface RateLimitEntry {
+  windowStart: number;
+  count: number;
+}
+
+// Note: In-memory caches and rate-limit records apply per server instance.
+const MAX_MAP_ENTRIES = 500;
+const API_RATE_LIMIT_MAX = 60;
+const API_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+
 const hazardsCache = new Map<string, CacheEntry<HazardsApiResponse>>();
 const lastForceByIp = new Map<string, number>();
+const apiRateLimitByIp = new Map<string, RateLimitEntry>();
 const weatherCache = new Map<string, CacheEntry<WeatherTelemetry>>();
 const geocodeCache = new Map<string, CacheEntry<GeocodeResult[]>>();
 const eonetDetailCache = new Map<string, CacheEntry<EonetEventDetail>>();
@@ -32,12 +43,128 @@ const WEATHER_TTL_MS = 10 * 60 * 1000;
 const GEOCODE_TTL_MS = 30 * 60 * 1000;
 const EONET_DETAIL_TTL_MS = 2 * 60 * 1000;
 
+const ALLOWED_MIN_MAGS = new Set<number>([2.5, 4.5, 5.5]);
+
 const ALLOWED_CORS_ORIGINS = new Set<string>([
   'https://geovigil.netlify.app',
   'https://localhost',
   'http://localhost',
   'capacitor://localhost',
 ]);
+
+function pruneExpiredCache<T>(map: Map<string, CacheEntry<T>>, now: number): void {
+  for (const [k, v] of map.entries()) {
+    if (v.expiresAt <= now) {
+      map.delete(k);
+    }
+  }
+}
+
+function getFreshCache<T>(map: Map<string, CacheEntry<T>>, key: string, now: number): T | null {
+  pruneExpiredCache(map, now);
+  const entry = map.get(key);
+  if (!entry || entry.expiresAt <= now) {
+    if (entry) map.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function setBoundedCache<T>(
+  map: Map<string, CacheEntry<T>>,
+  key: string,
+  data: T,
+  ttlMs: number,
+  now: number
+): void {
+  pruneExpiredCache(map, now);
+  if (map.has(key)) {
+    map.delete(key);
+  }
+  while (map.size >= MAX_MAP_ENTRIES) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    map.delete(oldestKey);
+  }
+  map.set(key, { expiresAt: now + ttlMs, data });
+}
+
+function pruneExpiredTimestamps(map: Map<string, number>, maxAgeMs: number, now: number): void {
+  for (const [k, ts] of map.entries()) {
+    if (now - ts >= maxAgeMs) {
+      map.delete(k);
+    }
+  }
+}
+
+function setBoundedTimestamp(
+  map: Map<string, number>,
+  key: string,
+  now: number,
+  maxAgeMs: number
+): void {
+  pruneExpiredTimestamps(map, maxAgeMs, now);
+  if (map.has(key)) {
+    map.delete(key);
+  }
+  while (map.size >= MAX_MAP_ENTRIES) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    map.delete(oldestKey);
+  }
+  map.set(key, now);
+}
+
+function consumeApiRateLimit(
+  ipKey: string,
+  now: number
+): { allowed: true } | { allowed: false; retryAfterSec: number } {
+  for (const [k, entry] of apiRateLimitByIp.entries()) {
+    if (now - entry.windowStart >= API_RATE_LIMIT_WINDOW_MS) {
+      apiRateLimitByIp.delete(k);
+    }
+  }
+
+  const existing = apiRateLimitByIp.get(ipKey);
+  if (existing && now - existing.windowStart < API_RATE_LIMIT_WINDOW_MS) {
+    if (existing.count >= API_RATE_LIMIT_MAX) {
+      const retryAfterSec = Math.max(
+        1,
+        Math.ceil((API_RATE_LIMIT_WINDOW_MS - (now - existing.windowStart)) / 1000)
+      );
+      return { allowed: false, retryAfterSec };
+    }
+    apiRateLimitByIp.delete(ipKey);
+    apiRateLimitByIp.set(ipKey, { windowStart: existing.windowStart, count: existing.count + 1 });
+    return { allowed: true };
+  }
+
+  while (apiRateLimitByIp.size >= MAX_MAP_ENTRIES) {
+    const oldestKey = apiRateLimitByIp.keys().next().value;
+    if (oldestKey === undefined) break;
+    apiRateLimitByIp.delete(oldestKey);
+  }
+  apiRateLimitByIp.set(ipKey, { windowStart: now, count: 1 });
+  return { allowed: true };
+}
+
+function validateWeatherTimezone(raw: string | null | undefined): string {
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  if (
+    !trimmed ||
+    trimmed.toLowerCase() === 'auto' ||
+    trimmed.length > 64 ||
+    /[\s?&=#\r\n]/.test(trimmed)
+  ) {
+    return 'auto';
+  }
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: trimmed });
+    return trimmed;
+  } catch {
+    return 'auto';
+  }
+}
 
 function getClientIpKey(req: Request): string {
   const rawForwarded =
@@ -65,16 +192,32 @@ function getServerEnv(): FeedEnvKeys {
   };
 }
 
-function jsonResponse(body: unknown, status = 200, originHeader: string | null = null): Response {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  originHeader: string | null = null,
+  extraHeaders: Record<string, string> = {}
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
       ...getCorsHeaders(originHeader),
+      ...extraHeaders,
     },
   });
 }
+
+export const config = {
+  path: '/api/*',
+  rateLimit: {
+    action: 'rate_limit' as const,
+    aggregateBy: ['ip' as const],
+    windowLimit: 60,
+    windowSize: 60,
+  },
+};
 
 export default async function handler(req: Request): Promise<Response> {
   const originHeader = req.headers.get('origin');
@@ -89,6 +232,18 @@ export default async function handler(req: Request): Promise<Response> {
         ...getCorsHeaders(originHeader),
       },
     });
+  }
+
+  const now = Date.now();
+  const ipKey = getClientIpKey(req);
+  const rateCheck = consumeApiRateLimit(ipKey, now);
+  if (!rateCheck.allowed) {
+    return jsonResponse(
+      { error: 'Too many requests. Please wait before trying again.' },
+      429,
+      originHeader,
+      { 'Retry-After': String(rateCheck.retryAfterSec) }
+    );
   }
 
   const url = new URL(req.url);
@@ -112,43 +267,69 @@ export default async function handler(req: Request): Promise<Response> {
         originHeader
       );
     }
-    const minMagRaw = Number(url.searchParams.get('minMag') ?? 4.5);
-    const minMag = Number.isFinite(minMagRaw) ? Math.max(2.5, Math.min(7.5, minMagRaw)) : 4.5;
+
+    const rawMinMagParam = url.searchParams.get('minMag')?.trim() ?? '';
+    const parsedMinMag = rawMinMagParam === '' ? 4.5 : Number(rawMinMagParam);
+    if (!Number.isFinite(parsedMinMag) || !ALLOWED_MIN_MAGS.has(parsedMinMag)) {
+      return jsonResponse(
+        { error: 'Invalid minMag. Allowed values: 2.5, 4.5, 5.5.' },
+        400,
+        originHeader
+      );
+    }
+    const minMag = parsedMinMag;
+
     const force = url.searchParams.get('force') === '1' || url.searchParams.get('force') === 'true';
     const cacheKey = `${rawFeed}:${minMag}`;
-    const now = Date.now();
+    const cached = getFreshCache(hazardsCache, cacheKey, now);
 
-    const cached = hazardsCache.get(cacheKey);
     if (force) {
-      const ipKey = getClientIpKey(req);
+      pruneExpiredTimestamps(lastForceByIp, FORCE_REFRESH_COOLDOWN_MS, now);
       const lastForceMs = lastForceByIp.get(ipKey) ?? 0;
       const elapsedMs = now - lastForceMs;
-      if (lastForceMs > 0 && elapsedMs < FORCE_REFRESH_COOLDOWN_MS && cached) {
+      if (lastForceMs > 0 && elapsedMs < FORCE_REFRESH_COOLDOWN_MS) {
         const cooldownRemainingSec = Math.max(
           1,
           Math.ceil((FORCE_REFRESH_COOLDOWN_MS - elapsedMs) / 1000)
         );
+        if (cached) {
+          return jsonResponse(
+            {
+              ...cached,
+              rateLimited: true,
+              cooldownRemainingSec,
+            },
+            200,
+            originHeader
+          );
+        }
         return jsonResponse(
           {
-            ...cached.data,
+            error: 'Manual refresh limited to once per minute. Please wait before trying again.',
             rateLimited: true,
             cooldownRemainingSec,
           },
-          200,
-          originHeader
+          429,
+          originHeader,
+          { 'Retry-After': String(cooldownRemainingSec) }
         );
       }
-      lastForceByIp.set(ipKey, now);
-    } else if (cached && cached.expiresAt > now) {
-      return jsonResponse(cached.data, 200, originHeader);
+      setBoundedTimestamp(lastForceByIp, ipKey, now, FORCE_REFRESH_COOLDOWN_MS);
+    } else if (cached) {
+      return jsonResponse(cached, 200, originHeader);
     }
 
-    const payload = await loadHazardsPayloadUniversal(rawFeed, minMag, env);
-    hazardsCache.set(cacheKey, {
-      expiresAt: Date.now() + HAZARDS_TTL_MS,
-      data: payload,
-    });
-    return jsonResponse(payload, 200, originHeader);
+    try {
+      const payload = await loadHazardsPayloadUniversal(rawFeed, minMag, env);
+      setBoundedCache(hazardsCache, cacheKey, payload, HAZARDS_TTL_MS, Date.now());
+      return jsonResponse(payload, 200, originHeader);
+    } catch {
+      return jsonResponse(
+        { error: 'Unable to load hazard feeds right now.' },
+        502,
+        originHeader
+      );
+    }
   }
 
   if (pathname.endsWith('/eonet-event')) {
@@ -157,21 +338,18 @@ export default async function handler(req: Request): Promise<Response> {
       return jsonResponse({ error: 'Valid EONET event ID is required.' }, 400, originHeader);
     }
 
-    const cached = eonetDetailCache.get(rawId);
-    if (cached && cached.expiresAt > Date.now()) {
-      return jsonResponse(cached.data, 200, originHeader);
+    const cached = getFreshCache(eonetDetailCache, rawId, now);
+    if (cached) {
+      return jsonResponse(cached, 200, originHeader);
     }
 
     try {
       const detail = await loadEonetEventDetailUniversal(rawId, true);
-      eonetDetailCache.set(rawId, {
-        expiresAt: Date.now() + EONET_DETAIL_TTL_MS,
-        data: detail,
-      });
+      setBoundedCache(eonetDetailCache, rawId, detail, EONET_DETAIL_TTL_MS, Date.now());
       return jsonResponse(detail, 200, originHeader);
-    } catch (err) {
+    } catch {
       return jsonResponse(
-        { error: err instanceof Error ? err.message : 'Unable to fetch EONET event details' },
+        { error: 'Unable to fetch event details.' },
         502,
         originHeader
       );
@@ -181,7 +359,7 @@ export default async function handler(req: Request): Promise<Response> {
   if (pathname.endsWith('/weather')) {
     const lat = Number(url.searchParams.get('lat'));
     const lng = Number(url.searchParams.get('lng'));
-    const timezone = url.searchParams.get('timezone')?.trim() || 'auto';
+    const timezone = validateWeatherTimezone(url.searchParams.get('timezone'));
 
     if (
       !Number.isFinite(lat) ||
@@ -199,26 +377,18 @@ export default async function handler(req: Request): Promise<Response> {
     }
 
     const cacheKey = `${lat.toFixed(2)},${lng.toFixed(2)},${timezone}`;
-    const cached = weatherCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
-      return jsonResponse(cached.data, 200, originHeader);
+    const cached = getFreshCache(weatherCache, cacheKey, now);
+    if (cached) {
+      return jsonResponse(cached, 200, originHeader);
     }
 
     try {
       const telemetry = await loadWeatherPayloadUniversal(lat, lng, timezone, env);
-      weatherCache.set(cacheKey, {
-        expiresAt: Date.now() + WEATHER_TTL_MS,
-        data: telemetry,
-      });
+      setBoundedCache(weatherCache, cacheKey, telemetry, WEATHER_TTL_MS, Date.now());
       return jsonResponse(telemetry, 200, originHeader);
-    } catch (err) {
+    } catch {
       return jsonResponse(
-        {
-          error:
-            err instanceof Error
-              ? err.message
-              : 'Unable to fetch upstream meteorological telemetry',
-        },
+        { error: 'Unable to load weather telemetry.' },
         502,
         originHeader
       );
@@ -232,23 +402,20 @@ export default async function handler(req: Request): Promise<Response> {
     }
 
     const cacheKey = rawQuery.slice(0, 100).toLowerCase();
-    const cached = geocodeCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
-      return jsonResponse({ results: cached.data }, 200, originHeader);
+    const cached = getFreshCache(geocodeCache, cacheKey, now);
+    if (cached) {
+      return jsonResponse({ results: cached }, 200, originHeader);
     }
 
     try {
       const results = await loadGeocodePayloadUniversal(rawQuery, true);
-      geocodeCache.set(cacheKey, {
-        expiresAt: Date.now() + GEOCODE_TTL_MS,
-        data: results,
-      });
+      setBoundedCache(geocodeCache, cacheKey, results, GEOCODE_TTL_MS, Date.now());
       return jsonResponse({ results }, 200, originHeader);
-    } catch (err) {
+    } catch {
       return jsonResponse(
         {
           results: [],
-          error: err instanceof Error ? err.message : 'Geocoding lookup unavailable',
+          error: 'Place search temporarily unavailable.',
         },
         502,
         originHeader

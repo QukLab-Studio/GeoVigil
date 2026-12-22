@@ -31,6 +31,8 @@ import {
   saveLocalAccountabilityState,
 } from './lib/accountability';
 import {
+  ApiRateLimitError,
+  CONNECTION_ERROR_MESSAGE,
   fetchTelemetryConfigStatus,
   fetchTelemetryHazards,
   fetchTelemetryNetworkLocate,
@@ -133,9 +135,11 @@ export default function App() {
   const [isCustomProbe, setIsCustomProbe] = useState(false);
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [locatingUser, setLocatingUser] = useState(false);
-  const [locationNotice, setLocationNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(
-    null
-  );
+  const [locationNotice, setLocationNotice] = useState<{
+    tone: 'ok' | 'err';
+    text: string;
+    retryable?: boolean;
+  } | null>(null);
 
   const [ruler, setRuler] = useState<RulerState>({
     active: false,
@@ -170,6 +174,8 @@ export default function App() {
     return val === 1 || val === 5 || val === 10 || val === 15 ? val : 5;
   });
   const [hazards, setHazards] = useState<HazardEvent[]>([]);
+  const hazardsCountRef = useRef(0);
+  hazardsCountRef.current = hazards.length;
   const [sources, setSources] = useState<FeedSourceStatus[]>([]);
   const [hazardsUpdatedAt, setHazardsUpdatedAt] = useState<string | null>(null);
   const [cooldownNotice, setCooldownNotice] = useState<string | null>(null);
@@ -378,7 +384,7 @@ export default function App() {
     };
   }, []);
 
-  // Fetch live global hazards via backend proxy (or automatic public-feed fallback on static hosts)
+  // Fetch live global hazards via backend API proxy
   const fetchHazards = useCallback(
     async (forceRefresh = false) => {
       setLoadingHazards(true);
@@ -395,7 +401,14 @@ export default function App() {
           setCooldownNotice(null);
         }
       } catch (err) {
-        setHazardsError(err instanceof Error ? err.message : 'Unable to reach live hazard feeds');
+        if (err instanceof ApiRateLimitError) {
+          setCooldownNotice(err.message);
+          if (hazardsCountRef.current === 0) {
+            setHazardsError(err.message);
+          }
+        } else {
+          setHazardsError(err instanceof Error ? err.message : CONNECTION_ERROR_MESSAGE);
+        }
       } finally {
         setLoadingHazards(false);
       }
@@ -447,7 +460,7 @@ export default function App() {
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        setWeatherError(err instanceof Error ? err.message : 'Weather feed unavailable');
+        setWeatherError(err instanceof Error ? err.message : CONNECTION_ERROR_MESSAGE);
         setLoadingWeather(false);
       });
 
@@ -630,12 +643,13 @@ export default function App() {
           city: data.city,
           country: data.country,
         });
-      } catch {
+      } catch (err) {
         window.clearTimeout(abortTimer);
         setLocatingUser(false);
         setLocationNotice({
           tone: 'err',
-          text: 'Unable to determine your location',
+          text: err instanceof Error && err.message ? err.message : CONNECTION_ERROR_MESSAGE,
+          retryable: true,
         });
       }
     };
@@ -680,7 +694,7 @@ export default function App() {
   }, [locatingUser]);
 
   useEffect(() => {
-    if (!locationNotice) return;
+    if (!locationNotice || locationNotice.tone !== 'ok') return;
     const t = window.setTimeout(() => setLocationNotice(null), 5000);
     return () => window.clearTimeout(t);
   }, [locationNotice]);
@@ -895,12 +909,13 @@ export default function App() {
   );
 
   const isHazardsStale = useMemo(() => {
+    if (hazardsError) return true;
     if (!hazardsUpdatedAt) return false;
     const updatedMs = Date.parse(hazardsUpdatedAt);
     if (Number.isNaN(updatedMs)) return false;
     const staleThresholdMs = hazardRefreshMin * 60 * 1000 + 90 * 1000;
     return staleCheckNow - updatedMs > staleThresholdMs;
-  }, [hazardsUpdatedAt, hazardRefreshMin, staleCheckNow]);
+  }, [hazardsError, hazardsUpdatedAt, hazardRefreshMin, staleCheckNow]);
 
   return (
     <div className="app-shell-root h-[100dvh] w-full flex flex-col bg-[#070a12] text-slate-100 overflow-hidden select-none">
@@ -1015,6 +1030,7 @@ export default function App() {
                     hazardsUpdatedAt={hazardsUpdatedAt}
                     isHazardsStale={isHazardsStale}
                     hazardsError={hazardsError}
+                    onRetryHazards={() => void fetchHazards(true)}
                     onSelectHazard={(hazard) => setSelectedHazard(hazard)}
                     onFocusHazardLocation={handleFocusHazardLocation}
                     defaultExpanded={false}
@@ -1035,6 +1051,7 @@ export default function App() {
                   hazardsUpdatedAt={hazardsUpdatedAt}
                   isHazardsStale={isHazardsStale}
                   hazardsError={hazardsError}
+                  onRetryHazards={() => void fetchHazards(true)}
                   onSelectHazard={(hazard) => setSelectedHazard(hazard)}
                   onFocusHazardLocation={handleFocusHazardLocation}
                   defaultExpanded={false}
@@ -1116,7 +1133,7 @@ export default function App() {
               {locationNotice && (
                 <div
                   role="status"
-                  className={`pointer-events-auto max-w-full sm:max-w-sm px-3 py-1.5 rounded-lg border text-xs flex items-center gap-2 shadow-xl backdrop-blur-md ${
+                  className={`pointer-events-auto max-w-full sm:max-w-md px-3 py-1.5 rounded-lg border text-xs flex items-center gap-2 shadow-xl backdrop-blur-md ${
                     locationNotice.tone === 'ok'
                       ? 'bg-emerald-950/90 border-emerald-500/50 text-emerald-100'
                       : 'bg-rose-950/90 border-rose-500/50 text-rose-100'
@@ -1124,6 +1141,16 @@ export default function App() {
                 >
                   <LocateFixed className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">{locationNotice.text}</span>
+                  {locationNotice.retryable && (
+                    <button
+                      type="button"
+                      onClick={executeLocateMe}
+                      disabled={locatingUser}
+                      className="underline font-semibold text-rose-100 hover:text-white cursor-pointer shrink-0 disabled:opacity-60"
+                    >
+                      Retry
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setLocationNotice(null)}
@@ -1138,14 +1165,21 @@ export default function App() {
               {(hazardsError || degradedSources.length > 0 || isHazardsStale) && (
                 <div
                   role="status"
-                  className="pointer-events-auto max-w-full sm:max-w-md bg-amber-950/90 border border-amber-500/50 text-amber-100 px-3 py-2 rounded-lg text-xs flex items-center justify-between gap-3 shadow-lg"
+                  className="pointer-events-auto max-w-full sm:max-w-lg bg-amber-950/90 border border-amber-500/50 text-amber-100 px-3 py-2 rounded-lg text-xs flex items-center justify-between gap-3 shadow-lg"
                 >
-                  <span className="truncate">
-                    {hazardsError
-                      ? `Feed sync failed: ${hazardsError}`
-                      : degradedSources.length > 0
-                        ? `Feed failed (${degradedSources.map((s) => s.name).join(', ')})`
-                        : 'Hazard data is out of date'}
+                  <span className="flex items-center gap-2 min-w-0">
+                    {isHazardsStale && hazards.length > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-semibold shrink-0">
+                        Out of date
+                      </span>
+                    )}
+                    <span className="truncate">
+                      {hazardsError
+                        ? hazardsError
+                        : degradedSources.length > 0
+                          ? `Feed failed (${degradedSources.map((s) => s.name).join(', ')})`
+                          : 'Hazard data is out of date'}
+                    </span>
                   </span>
                   <button
                     type="button"

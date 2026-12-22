@@ -264,7 +264,7 @@ async function loadUsgsEventsUniversal(
         note: `Live M${minMag.toFixed(1)}+ · Last ${windowHours}h GeoJSON`,
       },
     };
-  } catch (err) {
+  } catch {
     return {
       events: [],
       status: {
@@ -272,7 +272,7 @@ async function loadUsgsEventsUniversal(
         name: 'USGS Earthquakes',
         status: 'degraded',
         count: 0,
-        note: err instanceof Error ? err.message : 'Feed unavailable',
+        note: 'Feed unavailable',
       },
     };
   }
@@ -436,21 +436,15 @@ async function loadGdacsEventsUniversal(
         note: 'Live UN/EC GeoJSON',
       },
     };
-  } catch (err) {
-    // In static browser-only mode (e.g. GitHub Pages), GDACS may block cross-origin browser requests;
-    // NASA EONET severe storms & volcanoes still populate disasters cleanly.
+  } catch {
     return {
       events: [],
       status: {
         id: 'gdacs',
         name: 'GDACS Cyclones & Floods',
-        status: env.isServer ? 'degraded' : 'active',
+        status: 'degraded',
         count: 0,
-        note: env.isServer
-          ? err instanceof Error
-            ? err.message
-            : 'Feed unavailable'
-          : 'Static host mode (covered via NASA EONET storms/volcanoes)',
+        note: 'Feed unavailable',
       },
     };
   }
@@ -628,7 +622,7 @@ async function loadNasaWildfiresAndStormsUniversal(
         note: 'Open EONET v3',
       },
     };
-  } catch (err) {
+  } catch {
     return {
       events: [],
       status: {
@@ -636,7 +630,7 @@ async function loadNasaWildfiresAndStormsUniversal(
         name: 'NASA Wildfires',
         status: 'degraded',
         count: 0,
-        note: err instanceof Error ? err.message : 'Feed unavailable',
+        note: 'Feed unavailable',
       },
     };
   }

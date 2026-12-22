@@ -76,6 +76,7 @@ export default function DisasterModal({ hazard, onClose, onFocusOnMap }: Disaste
   const [eonetDetail, setEonetDetail] = useState<EonetEventDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailRetryNonce, setDetailRetryNonce] = useState(0);
 
   const eonetId = useMemo(() => extractEonetId(hazard), [hazard]);
 
@@ -100,6 +101,10 @@ export default function DisasterModal({ hazard, onClose, onFocusOnMap }: Disaste
   useEffect(() => {
     setEonetDetail(null);
     setDetailError(null);
+  }, [eonetId]);
+
+  useEffect(() => {
+    setDetailError(null);
     if (!eonetId) {
       setLoadingDetail(false);
       return;
@@ -115,14 +120,16 @@ export default function DisasterModal({ hazard, onClose, onFocusOnMap }: Disaste
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        setDetailError(err instanceof Error ? err.message : 'Unable to load EONET track telemetry');
+        setDetailError(
+          err instanceof Error ? err.message : 'Unable to load - check your connection and retry'
+        );
         setLoadingDetail(false);
       });
 
     return () => {
       controller.abort();
     };
-  }, [eonetId]);
+  }, [eonetId, detailRetryNonce]);
 
   const magnitudeSummary = useMemo(() => {
     if (eonetDetail?.observations.length) {
@@ -275,16 +282,28 @@ export default function DisasterModal({ hazard, onClose, onFocusOnMap }: Disaste
                 )}
               </div>
 
-              {loadingDetail ? (
+              {loadingDetail && !eonetDetail ? (
                 <div className="py-3 flex items-center gap-2 text-xs text-slate-300">
                   <Loader2 className="w-4 h-4 text-cyan-400 animate-spin shrink-0" aria-hidden="true" />
                   <span>Loading EONET v3 track coordinates &amp; magnitude timeline...</span>
                 </div>
-              ) : detailError ? (
-                <p className="text-xs text-amber-300">
-                  Unable to load extended EONET v3 observation history ({detailError}).
-                </p>
-              ) : eonetDetail && eonetDetail.observations.length > 0 ? (
+              ) : (
+                <>
+                  {detailError && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-950/40 border border-amber-500/40 px-2.5 py-2 text-xs text-amber-200">
+                      <span>
+                        {eonetDetail ? `Out of date · ${detailError}` : detailError}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDetailRetryNonce((n) => n + 1)}
+                        className="underline font-semibold text-amber-100 hover:text-white cursor-pointer shrink-0"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
+                  {eonetDetail && eonetDetail.observations.length > 0 ? (
                 <div className="max-h-[180px] overflow-y-auto space-y-1.5 pr-1">
                   {eonetDetail.observations.map((obs, idx) => {
                     const obsMag = formatMagnitude(obs.magnitudeValue, obs.magnitudeUnit);
@@ -326,10 +345,12 @@ export default function DisasterModal({ hazard, onClose, onFocusOnMap }: Disaste
                     );
                   })}
                 </div>
-              ) : (
-                <p className="text-xs text-slate-400">
-                  No additional observation points reported for this event.
-                </p>
+                  ) : !detailError ? (
+                    <p className="text-xs text-slate-400">
+                      No additional observation points reported for this event.
+                    </p>
+                  ) : null}
+                </>
               )}
             </div>
           )}
