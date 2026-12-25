@@ -388,6 +388,7 @@ export default function SidebarDrawer({
 
       <aside
         id="sidebarDrawer"
+        data-tour-id="sidebar-drawer"
         aria-label="GeoVigil Console Settings"
         aria-hidden={!open}
         className={`fixed top-0 bottom-0 left-0 w-full max-w-[375px] bg-slate-950/98 backdrop-blur-xl border-r border-slate-800 z-50 flex flex-col shadow-2xl transition-transform duration-200 ease-out select-text ${

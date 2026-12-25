@@ -141,14 +141,16 @@ export async function fetchTelemetryGeocode(
 export async function fetchTelemetryNetworkLocate(
   signal?: AbortSignal
 ): Promise<NetworkLocateResult> {
-  const data = await fetchApiJson<NetworkLocateResult>('/api/locate', {
+  const data = await fetchApiJson<
+    Partial<NetworkLocateResult> & { available?: boolean; error?: string }
+  >('/api/locate', {
     signal,
     allowLocateMessage: true,
   });
-  if (!Number.isFinite(data.lat) || !Number.isFinite(data.lng)) {
+  if (data.available === false || !Number.isFinite(data.lat) || !Number.isFinite(data.lng)) {
     throw new Error('Unable to determine your location');
   }
-  return data;
+  return data as NetworkLocateResult;
 }
 
 export async function fetchEonetEventDetail(

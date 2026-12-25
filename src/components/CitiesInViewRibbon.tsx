@@ -217,6 +217,7 @@ const CitiesInViewRibbon = memo(function CitiesInViewRibbon({
   return (
     <>
       <div
+        data-tour-id="billboard"
         className="pointer-events-auto w-full min-w-0 flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-950/90 backdrop-blur-md border border-slate-800/90 shadow-lg overflow-hidden"
         role="region"
         aria-label="Monitored cities billboard in current map view"

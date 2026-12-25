@@ -299,6 +299,7 @@ export default function MeteorologistPanel(props: MeteorologistPanelProps) {
 
   return (
     <section
+      data-tour-id="meteorologist-desk"
       aria-label="Meteorologist Desk"
       className="flex flex-col shrink-0 bg-slate-950/96 border-t border-slate-800 z-20 shadow-[0_-10px_28px_rgba(0,0,0,0.45)]"
     >

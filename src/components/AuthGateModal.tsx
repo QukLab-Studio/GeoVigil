@@ -80,8 +80,9 @@ export default function AuthGateModal({
         <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
           <p id="auth-gate-desc" className="text-xs text-slate-300 leading-relaxed">
             GeoVigil is a free global weather, air quality and hazard reference map for web and
-            Android, with no user accounts, no AI features, and no push notifications. Display
-            settings and your acknowledgment below are saved in browser storage.
+            Android, with no user accounts, no AI features, and no push notifications. On every
+            start, please review and acknowledge this notice before entering—how you interpret and
+            use this reference tool remains your responsibility.
           </p>
 
           {/* Liability Notice */}

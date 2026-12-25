@@ -340,6 +340,7 @@ export default function TacticalRadarHud({
 
   return (
     <section
+      data-tour-id="radar-lens"
       aria-label="Tactical Radar Lens HUD"
       className={`pointer-events-auto flex-col w-[288px] bg-slate-950/92 backdrop-blur-md border border-slate-800 hover:border-blue-500/50 rounded-xl p-3 shadow-2xl transition-colors shrink-0 ${
         embedded ? 'flex' : 'hidden xl:flex absolute top-3.5 right-3.5 z-20'

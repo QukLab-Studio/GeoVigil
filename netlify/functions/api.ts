@@ -438,9 +438,13 @@ export default async function handler(req: Request): Promise<Response> {
 
     try {
       const located = await loadNetworkLocateUniversal(isLocal ? '' : candidateIp, true);
-      return jsonResponse(located, 200, originHeader);
+      return jsonResponse({ available: true, ...located }, 200, originHeader);
     } catch {
-      return jsonResponse({ error: 'Unable to determine your location' }, 502, originHeader);
+      return jsonResponse(
+        { available: false, error: 'Unable to determine your location' },
+        200,
+        originHeader
+      );
     }
   }
 

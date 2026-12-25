@@ -17,6 +17,7 @@ interface DisasterLegendProps {
   defaultExpanded?: boolean;
   compactMobile?: boolean;
   resetNonce?: number;
+  expandSignal?: number;
   collapseSignal?: number;
   onExpandChange?: (expanded: boolean) => void;
 }
@@ -66,6 +67,7 @@ export default function DisasterLegend({
   defaultExpanded = true,
   compactMobile = false,
   resetNonce = 0,
+  expandSignal = 0,
   collapseSignal = 0,
   onExpandChange,
 }: DisasterLegendProps) {
@@ -79,6 +81,12 @@ export default function DisasterLegend({
       setExpanded(defaultExpanded);
     }
   }, [resetNonce, defaultExpanded]);
+
+  useEffect(() => {
+    if (expandSignal > 0) {
+      setExpanded(true);
+    }
+  }, [expandSignal]);
 
   useEffect(() => {
     if (collapseSignal > 0) {
@@ -183,6 +191,7 @@ export default function DisasterLegend({
     return (
       <>
         <section
+          data-tour-id="disaster-legend"
           aria-label="Disaster and Intelligence Layers Legend (Collapsed)"
           className="pointer-events-auto bg-slate-950/92 backdrop-blur-md border border-slate-800 hover:border-cyan-500/50 rounded-xl shadow-xl transition-colors"
         >
@@ -219,6 +228,7 @@ export default function DisasterLegend({
   return (
     <>
       <section
+        data-tour-id="disaster-legend"
         aria-label="Disaster and Intelligence Layers Legend"
         className={`pointer-events-auto bg-slate-950/92 backdrop-blur-md border border-slate-800 hover:border-blue-500/50 rounded-xl shadow-2xl overflow-hidden flex flex-col transition-colors ${
           compactMobile

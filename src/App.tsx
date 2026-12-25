@@ -12,6 +12,7 @@ import LocationPromptModal, {
 } from './components/LocationPromptModal';
 import MapCitySearchBox from './components/MapCitySearchBox';
 import MeteorologistPanel, { MeteorologistContent } from './components/MeteorologistPanel';
+import QuickGuideTour from './components/QuickGuideTour';
 import RadarMap, { type MapActionCommand } from './components/RadarMap';
 import SidebarDrawer from './components/SidebarDrawer';
 import TacticalRadarHud, { TacticalRadarLensContent } from './components/TacticalRadarHud';
@@ -191,10 +192,13 @@ export default function App() {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [resetNonce, setResetNonce] = useState(0);
+  const [legendExpandNonce, setLegendExpandNonce] = useState(0);
   const [legendCollapseNonce, setLegendCollapseNonce] = useState(0);
   const [mapSearchOpen, setMapSearchOpen] = useState(false);
   const [mapSearchNonce, setMapSearchNonce] = useState(0);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [helpTourOpen, setHelpTourOpen] = useState(false);
+  const [sessionGateCleared, setSessionGateCleared] = useState(false);
   const [localAck, setLocalAck] = useState<LocalAccountabilityState | null>(() =>
     loadLocalAccountabilityState()
   );
@@ -250,6 +254,7 @@ export default function App() {
     try {
       const savedLocal = saveLocalAccountabilityState();
       setLocalAck(savedLocal);
+      setSessionGateCleared(true);
     } finally {
       setSavingAck(false);
     }
@@ -301,7 +306,9 @@ export default function App() {
       clearAllLocalPersonalTraces();
       setExitCleared(false);
       setExitConfirmOpen(false);
+      setSessionGateCleared(false);
       setLocalAck(null);
+      setHelpTourOpen(false);
       setLocationConsentMode('startup');
       sendMapCommand({ type: 'seeAll' });
     }, 5000);
@@ -316,7 +323,7 @@ export default function App() {
   }, [exitConfirmOpen, exitCleared, sendMapCommand]);
 
   const isGateCleared = Boolean(
-    localAck?.acknowledged && localAck.version === LOCAL_DISCLAIMER_VERSION
+    sessionGateCleared && localAck?.acknowledged && localAck.version === LOCAL_DISCLAIMER_VERSION
   );
 
   const handleAcknowledgeInAboutModal = useCallback(() => {
@@ -584,17 +591,18 @@ export default function App() {
 
       setCurrentCity(nearestHub && nearestHub.approxDeg < 0.35 ? nearestHub.city : null);
       setProbeCoords({ lat, lng, label });
+      setActiveRadius({ p1: true, p2: true, p3: true });
       setIsCustomProbe(true);
       setMapSearchOpen(false);
 
       const targetZoom =
         source === 'gps'
           ? viewMode === '3D'
-            ? 6.2
-            : 13.5
-          : viewMode === '3D'
             ? 5.0
-            : 11;
+            : 9.2
+          : viewMode === '3D'
+            ? 4.6
+            : 8.8;
 
       sendMapCommand({
         type: 'focus',
@@ -768,6 +776,7 @@ export default function App() {
     setBottomDockMinimized(true);
     setSidebarOpen(false);
     setAboutOpen(false);
+    setHelpTourOpen(false);
     setSelectedHazard(null);
     setMobileSheet('none');
     setLocationConsentMode('closed');
@@ -865,6 +874,89 @@ export default function App() {
     setSelectedHazard(hazard);
   }, []);
 
+  const handleTourTargetChange = useCallback((targetId: string | null) => {
+    const isCompact = detectCompactLayout();
+
+    if (targetId === null) {
+      setSidebarOpen(false);
+      setHudMinimized(true);
+      setMeteoExpanded(false);
+      setMobileSheet('none');
+      setBottomDockMinimized(true);
+      setLegendCollapseNonce((n) => n + 1);
+      return;
+    }
+
+    if (targetId === 'radar-lens') {
+      setSidebarOpen(false);
+      setLegendCollapseNonce((n) => n + 1);
+      setMeteoExpanded(false);
+      if (isCompact) {
+        setBottomDockMinimized(false);
+        setMobileSheet('lens');
+      } else {
+        setHudMinimized(false);
+      }
+      return;
+    }
+
+    if (targetId === 'disaster-legend') {
+      setSidebarOpen(false);
+      setHudMinimized(true);
+      setMeteoExpanded(false);
+      setMobileSheet('none');
+      setBottomDockMinimized(true);
+      setLegendExpandNonce((n) => n + 1);
+      return;
+    }
+
+    if (targetId === 'meteorologist-desk') {
+      setSidebarOpen(false);
+      setHudMinimized(true);
+      setLegendCollapseNonce((n) => n + 1);
+      if (isCompact) {
+        setBottomDockMinimized(false);
+        setMobileSheet('weather');
+      } else {
+        setMeteoExpanded(true);
+      }
+      return;
+    }
+
+    if (targetId === 'sidebar-drawer') {
+      setHudMinimized(true);
+      setLegendCollapseNonce((n) => n + 1);
+      setMeteoExpanded(false);
+      setMobileSheet('none');
+      setBottomDockMinimized(true);
+      setSidebarOpen(true);
+      return;
+    }
+
+    setSidebarOpen(false);
+    setHudMinimized(true);
+    setLegendCollapseNonce((n) => n + 1);
+    setMeteoExpanded(false);
+    setMobileSheet('none');
+    setBottomDockMinimized(true);
+  }, []);
+
+  const handleToggleHelpTour = useCallback(() => {
+    setHelpTourOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setSidebarOpen(false);
+        setMapSearchOpen(false);
+        setAboutOpen(false);
+        setSelectedHazard(null);
+        setMobileSheet('none');
+      } else {
+        handleTourTargetChange(null);
+      }
+      return next;
+    });
+  }, [handleTourTargetChange]);
+
   const handleChangeBillboardSpeed = useCallback((speed: number) => {
     setBillboardSpeed(Math.max(1, Math.min(15, speed)));
   }, []);
@@ -954,6 +1046,8 @@ export default function App() {
         calibratedTimeOffsetMs={calibratedTimeOffsetMs}
         sources={sources}
         loadingHazards={loadingHazards}
+        helpTourOpen={helpTourOpen}
+        onToggleHelpTour={handleToggleHelpTour}
         onOpenAbout={() => setAboutOpen(true)}
         onExitApp={handleRequestExitApp}
       />
@@ -1035,6 +1129,8 @@ export default function App() {
                     onFocusHazardLocation={handleFocusHazardLocation}
                     defaultExpanded={false}
                     resetNonce={resetNonce}
+                    expandSignal={legendExpandNonce}
+                    collapseSignal={legendCollapseNonce}
                   />
                 </div>
               )}
@@ -1057,6 +1153,7 @@ export default function App() {
                   defaultExpanded={false}
                   compactMobile={true}
                   resetNonce={resetNonce}
+                  expandSignal={legendExpandNonce}
                   collapseSignal={legendCollapseNonce}
                   onExpandChange={(expanded) => {
                     if (expanded) {
@@ -1232,6 +1329,13 @@ export default function App() {
         {/* Mobile & Tablet Bottom Sheet Drawer (Portrait & Landscape) */}
         {compactLayout && !bottomDockMinimized && mobileSheet !== 'none' && (
           <div
+            data-tour-id={
+              mobileSheet === 'lens'
+                ? 'radar-lens'
+                : mobileSheet === 'weather'
+                  ? 'meteorologist-desk'
+                  : undefined
+            }
             className={`absolute inset-x-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-[min(680px,calc(100%-24px))] md:border-x bottom-[56px] z-30 bg-slate-950/98 backdrop-blur-xl border-t border-slate-700/80 rounded-t-2xl shadow-2xl flex flex-col ${
               mobileSheet === 'lens'
                 ? 'max-h-[min(45dvh,calc(100%-64px))]'
@@ -1514,6 +1618,15 @@ export default function App() {
           if (!exitCleared) setExitConfirmOpen(false);
         }}
         onConfirmClearAndExit={handleConfirmExitAndClearData}
+      />
+
+      <QuickGuideTour
+        open={isGateCleared && locationConsentMode === 'closed' && helpTourOpen}
+        onTargetChange={handleTourTargetChange}
+        onClose={() => {
+          setHelpTourOpen(false);
+          handleTourTargetChange(null);
+        }}
       />
     </div>
   );

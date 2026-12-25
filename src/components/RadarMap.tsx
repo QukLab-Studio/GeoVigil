@@ -757,6 +757,9 @@ function MapLibreDeckViewport({
       interleaved: false,
       layers: [],
       getCursor: resolveDeckCursor,
+      onError: () => {
+        // Non-fatal Deck.gl layer/projection transition errors are suppressed from console noise
+      },
     });
 
     const ensureSourcesAndProjection = () => {
@@ -915,7 +918,11 @@ function MapLibreDeckViewport({
       }
       if (!styleLoadedRef.current && !fallbackSwitchedRef.current && ev?.error) {
         fallbackSwitchedRef.current = true;
-        map.setStyle(INLINE_LIGHT_FALLBACK_STYLE);
+        try {
+          map.setStyle(INLINE_LIGHT_FALLBACK_STYLE);
+        } catch {
+          // Ignore style switch if map was already disposed
+        }
       }
     });
 

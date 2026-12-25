@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Compass,
   Globe2,
+  HelpCircle,
   Info,
   LocateFixed,
   LogOut,
@@ -92,6 +93,8 @@ interface HeaderBarProps {
   calibratedTimeOffsetMs: number;
   sources: FeedSourceStatus[];
   loadingHazards: boolean;
+  helpTourOpen: boolean;
+  onToggleHelpTour: () => void;
   onOpenAbout: () => void;
   onExitApp: () => void;
 }
@@ -120,6 +123,8 @@ export default function HeaderBar({
   calibratedTimeOffsetMs,
   sources,
   loadingHazards,
+  helpTourOpen,
+  onToggleHelpTour,
   onOpenAbout,
   onExitApp,
 }: HeaderBarProps) {
@@ -346,6 +351,7 @@ export default function HeaderBar({
             >
               <div
                 data-toolbar-item="true"
+                data-tour-id="projection"
                 className="h-[34px] flex items-center bg-slate-900/90 border border-slate-800 rounded-lg p-0.5 gap-0.5 shrink-0 snap-center lg:snap-none"
                 role="group"
                 aria-label="Projection mode"
@@ -394,6 +400,7 @@ export default function HeaderBar({
               <button
                 type="button"
                 data-toolbar-item="true"
+                data-tour-id="see-all"
                 onClick={(e) => {
                   hideTip();
                   centerToolbarItem(e.currentTarget);
@@ -411,6 +418,7 @@ export default function HeaderBar({
               <button
                 type="button"
                 data-toolbar-item="true"
+                data-tour-id="center"
                 onClick={(e) => {
                   hideTip();
                   centerToolbarItem(e.currentTarget);
@@ -426,6 +434,7 @@ export default function HeaderBar({
               <button
                 type="button"
                 data-toolbar-item="true"
+                data-tour-id="find-me"
                 onClick={(e) => {
                   hideTip();
                   centerToolbarItem(e.currentTarget);
@@ -443,6 +452,7 @@ export default function HeaderBar({
               <button
                 type="button"
                 data-toolbar-item="true"
+                data-tour-id="search"
                 onClick={(e) => {
                   hideTip();
                   centerToolbarItem(e.currentTarget);
@@ -485,6 +495,7 @@ export default function HeaderBar({
               <button
                 type="button"
                 data-toolbar-item="true"
+                data-tour-id="reset"
                 onClick={(e) => {
                   hideTip();
                   centerToolbarItem(e.currentTarget);
@@ -597,6 +608,28 @@ export default function HeaderBar({
 
           <button
             type="button"
+            data-tour-id="help-toggle"
+            onClick={() => {
+              hideTip();
+              onToggleHelpTour();
+            }}
+            aria-pressed={helpTourOpen}
+            aria-label={helpTourOpen ? 'Turn off step-by-step tutorial' : 'Turn on step-by-step tutorial'}
+            {...tipHandlers(helpTourOpen ? 'Tutorial ON — click to turn OFF' : 'Step-by-step Help Guide (ON / OFF)')}
+            className={`min-w-[32px] min-h-[34px] sm:min-w-[36px] sm:min-h-[36px] px-1.5 sm:px-2.5 rounded-lg border flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-cyan-400 ${
+              helpTourOpen
+                ? 'bg-blue-600/25 border-blue-500 text-sky-200'
+                : 'bg-slate-900 border-slate-800 hover:border-cyan-500/60 hover:bg-slate-800 text-slate-200 hover:text-cyan-300'
+            }`}
+          >
+            <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="hidden lg:inline text-[11px] font-semibold whitespace-nowrap">
+              {helpTourOpen ? 'Help: ON' : 'Help'}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               hideTip();
               onOpenAbout();
@@ -613,6 +646,7 @@ export default function HeaderBar({
 
           <button
             type="button"
+            data-tour-id="exit-app"
             onClick={() => {
               hideTip();
               onExitApp();

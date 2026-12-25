@@ -463,9 +463,9 @@ app.get('/api/locate', async (req: Request, res: Response) => {
 
   try {
     const result = await loadNetworkLocateUniversal(isPrivateOrLocal ? '' : candidateIp, true);
-    res.json(result);
+    res.json({ available: true, ...result });
   } catch {
-    res.status(502).json({ error: 'Unable to determine your location' });
+    res.status(200).json({ available: false, error: 'Unable to determine your location' });
   }
 });
 
